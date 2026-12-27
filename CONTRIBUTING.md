@@ -36,7 +36,7 @@ otros la reusen: los cambios se revisan para que no entre nada privado.
 5. **Commit:** convenciones de `claude/rules/git.md` (Conventional Commits en español,
    con la línea `Co-Authored-By` si lo escribe Claude Code).
 6. **Pull request:** describe qué cambia y cómo lo probaste. El CI debe quedar en
-   verde (Linux y Windows).
+   verde (secretos, Linux, macOS y Windows); si no, GitHub no deja fusionar.
 
 ## Qué no se acepta
 

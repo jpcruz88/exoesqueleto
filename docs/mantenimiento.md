@@ -13,8 +13,9 @@ cd exoesqueleto
 ./exportar.sh            # muestra qué cambiaría; no escribe nada en el repo
 ./exportar.sh --aplicar  # escribe los cambios y corre pruebas, privacidad y gitleaks
 git diff                 # revisar qué cambió
-git add -A && git commit -m "Actualiza la configuración" && git push
 ```
+
+Después, súbelo en una rama y con pull request: `main` solo acepta cambios con el CI en verde.
 
 Sin `--aplicar`, la exportación corre en una copia temporal y solo te enseña las
 diferencias. Así no se pisa un cambio hecho a mano sin revisarlo.
@@ -101,10 +102,14 @@ python3 -m unittest discover -s pruebas -v
 
 En cada push a `main` y en cada pull request, GitHub Actions (`.github/workflows/ci.yml`) corre:
 
-- **Linux:** las pruebas, la revisión de datos privados, gitleaks sobre el historial
-  y el árbol de trabajo, y `claude plugin validate` del marketplace y de cada mod.
+- **Secretos y privacidad:** la revisión de datos privados y gitleaks sobre todo el
+  historial y el árbol de trabajo. Va aparte para que corra aunque falle una prueba.
+- **Linux y macOS:** las pruebas del repo y las de cada mod.
 - **Windows:** PSScriptAnalyzer sobre `instalar.ps1` y las pruebas que aplican a
   Windows.
+
+La regla «proteger main» de GitHub exige los cuatro trabajos en verde para fusionar. Si uno se
+cancela porque GitHub no tuvo máquina, se repite con `gh run rerun <id> --failed`.
 
 Guía de uso del día a día: [`docs/GUIA-DE-USO.md`](GUIA-DE-USO.md). Cómo
 contribuir: [`CONTRIBUTING.md`](../CONTRIBUTING.md). Cambios: [`CHANGELOG.md`](../CHANGELOG.md).
