@@ -9,7 +9,7 @@
 # Por defecto trabaja en una copia del repo y te enseña las diferencias. Con
 # --aplicar escribe en el repo, corre las pruebas de cada mod, la revisión de
 # datos privados y gitleaks. Si algo falla, termina con error: corrige y vuelve a
-# correrlo antes de hacer commit. Después: git add -A && git commit && git push.
+# correrlo antes de hacer commit. Después, rama, commit y pull request.
 set -uo pipefail
 # Sin __pycache__: las pruebas no deben dejar archivos que gitleaks revise después.
 export PYTHONDONTWRITEBYTECODE=1
@@ -100,4 +100,4 @@ if [ "$estado_pruebas" != 0 ]; then
   exit 1
 fi
 echo
-echo "Todo limpio. Si los cambios están bien: git add -A && git commit -m '…' && git push"
+echo "Todo limpio. Si los cambios están bien, súbelos en una rama y con pull request."

@@ -173,7 +173,7 @@ Detalles en [Configuración](docs/configuracion.md#modelo-de-la-sesión) y en la
 | Mods · reglas · hooks · skills | 8 · 13 · 15 · 49 |
 
 Cada cambio pasa por TDD, `./exportar.sh` (pruebas, revisión de privacidad y gitleaks
-sobre todo el historial) y el CI en Linux y Windows antes de fusionarse.
+sobre todo el historial) y el CI en Linux, macOS y Windows antes de fusionarse.
 
 ---
 

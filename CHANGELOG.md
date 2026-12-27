@@ -6,6 +6,12 @@ cada una se publica sola en [Releases](https://github.com/jpcruz88/claude-code-e
 Las entradas anteriores a la 1.0.0 van por fecha. Los mods tienen su propia versión y su
 propio changelog en `mods/<nombre>/`.
 
+## 2.1.1 — 2026-12-26
+
+- **El CI revisa secretos y privacidad en un trabajo propio:** antes iban después de las pruebas y, si una fallaba, no corrían.
+- **gitleaks revisa todo el historial en el CI:** la descarga superficial le dejaba solo los últimos commits.
+- `main` solo acepta cambios con los cuatro trabajos del CI en verde.
+
 ## 2.1.0 — 2026-12-23
 
 - **Aviso de sesión cargada (tablero 1.13.0):** desde la quinta compactación, el tablero dice que conviene abrir una sesión nueva y si el handoff está al día para hacerlo sin perder el hilo.
