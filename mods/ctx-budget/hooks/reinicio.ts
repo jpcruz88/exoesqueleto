@@ -74,7 +74,9 @@ export const textoCorreccion = (motivo: string, ruta: string) =>
 
 /** Los últimos mensajes de la salida de `hilo.py ver`, enteros, hasta `maximo` caracteres. */
 export function ultimosMensajes(hilo: string, maximo: number): string {
-  const partes = hilo.split(/\n\n(?=\[\d\d-\d\d \d\d:\d\d\] )/).slice(1).map(p => p.trim())
+  // Tras los mensajes, hilo.py añade los archivos editados y el último resumen.
+  const cuerpo = hilo.split(/\n\n(?:Archivos editados:\n|Resumen de la última compactación \()/)[0]!
+  const partes = cuerpo.split(/\n\n(?=\[\d\d-\d\d \d\d:\d\d\] )/).slice(1).map(p => p.trim())
   const dentro: string[] = []
   let libre = maximo
   for (const p of [...partes].reverse()) {

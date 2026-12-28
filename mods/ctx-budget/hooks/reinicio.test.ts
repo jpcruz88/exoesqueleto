@@ -53,6 +53,11 @@ test('los últimos mensajes van enteros, del más reciente hacia atrás, y dicen
   expect(ultimosMensajes('nada', 100)).toBe('')
 })
 
+test('la lista de archivos y el resumen del final no ocupan el lugar de los mensajes', () => {
+  const hilo = 'S\n\n[12-28 10:09] uno\n\n[12-28 10:10] dos\n\nArchivos editados:\n- /a.py\n- /b.py\n\nResumen de la última compactación (escrito por el modelo, no literal):\n' + 'x'.repeat(9000)
+  expect(ultimosMensajes(hilo, 6000)).toBe('[12-28 10:09] uno\n\n[12-28 10:10] dos')
+})
+
 test('un último mensaje enorme se recorta y lo dice', () => {
   const r = ultimosMensajes(`x\n\n[12-28 10:00] ${'a'.repeat(500)}`, 100)
   expect(r).toContain('[recortado]')
