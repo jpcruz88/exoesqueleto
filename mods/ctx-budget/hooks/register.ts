@@ -1,5 +1,5 @@
 import type { EngineInterface, Register } from 'claude-code'
-import { confirma, daSenal, leerConfig, motivoParaEsperar, muyPronto, rutaHandoff, textoArranque, textoCierre, textoCorreccion, ultimosMensajes } from './reinicio'
+import { PAUSA, confirma, daSenal, leerConfig, motivoParaEsperar, muyPronto, rutaHandoff, textoArranque, textoCierre, textoCorreccion, ultimosMensajes } from './reinicio'
 import { evaluar, notaHandoff, porcentajeReal, type Armado } from './umbrales'
 
 const MINUTO = 60_000
@@ -22,6 +22,8 @@ type Estado = {
   /** Cuándo se reinició, o se desistió, por última vez. */
   ultimoAt: number
   porConfirmar: boolean
+  /** Ya hay un reloj puesto para mirar el contexto al acabar la pausa. */
+  repaso: boolean
 }
 
 async function rutas($: EngineInterface) {
@@ -63,7 +65,17 @@ async function desistir($: EngineInterface, s: Estado, texto: string) {
 async function pedirCierre($: EngineInterface, s: Estado, tokens: number | undefined) {
   if (tokens === undefined || s.cierre !== null) return
   const ahora = await $.clock.now()
-  if (muyPronto(ahora, s.ultimoAt)) return
+  if (muyPronto(ahora, s.ultimoAt)) {
+    // Una sesión quieta no vuelve a medir: sin este reloj, se compactaría sola antes de pedirlo.
+    if (!s.repaso) {
+      s.repaso = true
+      $.clock.after(s.ultimoAt + PAUSA - ahora, async () => {
+        s.repaso = false
+        await pedirCierre($, s, (await $.session.usage()).context.tokens)
+      })
+    }
+    return
+  }
   const { config, handoff } = await rutas($)
   if (config === null || tokens < config.tokens || s.cierre !== null) return
   s.cierre = { pedidoAt: ahora, correcciones: 0, intento: 0, motivo: '' }
@@ -143,7 +155,7 @@ async function comprobar($: EngineInterface, s: Estado, intento: number, vez: nu
 }
 
 export const register: Register = on => {
-  const s: Estado = { cierre: null, intentos: 0, tareas: [], miradoAt: 0, ultimoAt: -Infinity, porConfirmar: false }
+  const s: Estado = { cierre: null, intentos: 0, tareas: [], miradoAt: 0, ultimoAt: -Infinity, porConfirmar: false, repaso: false }
   let armado: Armado = {}
   /** Umbral cruzado cuya nota de handoff aún no ha viajado con un mensaje. */
   let pendiente: number | undefined

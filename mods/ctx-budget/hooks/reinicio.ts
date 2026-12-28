@@ -34,7 +34,8 @@ export const daSenal = (respuesta: string) => respuesta.trimEnd().split('\n').po
 export const confirma = (textos: string[]) => textos.some(t => /^\W*RETOMADO:/m.test(t))
 
 /** Tras un reinicio, logrado o no, se deja pasar un rato: sin esto podría repetirse en bucle. */
-export const muyPronto = (ahora: number, ultimoAt: number) => ahora - ultimoAt < 20 * 60_000
+export const PAUSA = 20 * 60_000
+export const muyPronto = (ahora: number, ultimoAt: number) => ahora - ultimoAt < PAUSA
 
 export type Situacion = {
   handoffAt: number | null

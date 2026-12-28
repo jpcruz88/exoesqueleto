@@ -352,6 +352,20 @@ test('si la sesión se compacta antes de cerrar, vuelve a empezar la cuenta', as
   expect(m.enviados).toHaveLength(2)
 })
 
+test('si se llena durante la pausa y queda quieta, lo pide solo al acabar la pausa, una vez', async ($, on) => {
+  const m = motor(on, { config: CONFIG })
+  await medir($, m, 191_000)
+  await cerrar($, m)
+  const antes = m.enviados.length
+  await m.reloj.advance(5 * MIN)
+  await medir($, m, 250_000)
+  await medir($, m, 255_000)
+  expect(m.enviados).toHaveLength(antes)
+  await m.reloj.advance(16 * MIN)
+  expect(m.enviados).toHaveLength(antes + 1)
+  expect(m.enviados.at(-1)!.text).toContain(SENAL)
+})
+
 test('si se rinde, lo vuelve a pedir pasados 20 minutos, no antes', async ($, on) => {
   const m = motor(on, { config: CONFIG })
   m.handoffAt = 0

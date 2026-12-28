@@ -6,6 +6,10 @@ cada una se publica sola en [Releases](https://github.com/jpcruz88/claude-code-e
 Las entradas anteriores a la 1.0.0 van por fecha. Los mods tienen su propia versión y su
 propio changelog en `mods/<nombre>/`.
 
+## 2.2.3 — 2026-12-28
+
+- **Una sesión que se llena justo después de reiniciarse también se reinicia (ctx-budget 0.3.3):** si se quedaba quieta durante la pausa de 20 minutos, nada volvía a mirarla y se compactaba sola.
+
 ## 2.2.2 — 2026-12-28
 
 - **El reinicio automático funciona en sesiones con páginas publicadas (ctx-budget 0.3.2):** Claude Code cuenta la vigilancia de cada página como tarea en segundo plano. Como no termina nunca, la sesión nunca se reiniciaba.

@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.3.3
+
+- Si la sesión se llena durante la pausa de 20 minutos entre reinicios, el mod la mira al acabar la
+  pausa aunque esté quieta.
+
 ## 0.3.2
 
 - Las vigilancias (`monitor`), como la de una página publicada, ya no frenan el reinicio: no terminan
