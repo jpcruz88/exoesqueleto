@@ -21,7 +21,7 @@ instalado, qué hace cada pieza y qué esperar de ella.
 | Mod `tdd-gate` | Al editar código de producción | Pregunta una vez por sesión si no se ha tocado una prueba. |
 | Mod `spec-gate` | Al editar código de producción | Pregunta una vez por sesión si no hay una spec reciente. |
 | Mod `guard-kill-visible` | Antes de comandos que matan procesos | Solo avisa; no bloquea. |
-| Mod `ctx-budget` | Al cruzar 70 % y 85 % de contexto | Te avisa, y le pide a Claude guardar el handoff antes de que se compacte. |
+| Mod `ctx-budget` | Al cruzar 70 % y 85 % de contexto | Te avisa, y le pide a Claude guardar el handoff antes de que se compacte. Si activas el reinicio automático, abre la sesión limpia y sigue sola. |
 | Mod `sound-notify` | Al terminar un turno largo o al pedir permiso | Suena un aviso. |
 | Mod `tablero` | Siempre | Muestra en su cabecera el modo caveman en palabras llanas (`Respuestas cortas`). |
 | Hook `hilo.py` | Al compactar, reanudar o abrir sesión | Devuelve los mensajes del usuario tal como los escribió, para no depender del resumen. Con `buscar` cita lo dicho en sesiones pasadas. |

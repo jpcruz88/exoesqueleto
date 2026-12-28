@@ -1,6 +1,7 @@
 # ctx-budget
 
-Avisa cuando el contexto cruza el 70 % y el 85 %, y pide a Claude guardar el handoff.
+Avisa cuando el contexto cruza el 70 % y el 85 % de lo que cabe antes de compactar, pide a
+Claude guardar el handoff y, en los proyectos que elijas, reinicia solo la sesión cargada.
 
 - **Para ti:** un toast al 70 % y, al 85 %, un toast con aviso sonoro.
 - **Para Claude:** al cruzar cada umbral, el siguiente mensaje que mandes lleva una nota
@@ -9,5 +10,32 @@ Avisa cuando el contexto cruza el 70 % y el 85 %, y pide a Claude guardar el han
   con la conversación entera delante: después de compactar solo queda un resumen.
 - Si el contexto baja del umbral (ya se compactó), la nota pendiente se descarta.
 - Un comando (`/algo`) no gasta la nota: viaja con el siguiente mensaje normal.
+
+## Reinicio automático
+
+Está apagado. Se activa por proyecto en `~/.claude/ctx-budget.json`, con la ruta exacta de la
+carpeta donde abres Claude. El archivo se lee cada vez: no hace falta reiniciar para cambiarlo.
+
+```json
+{ "proyectos": ["/ruta/al/proyecto"], "tokens": 250000 }
+```
+
+`tokens` es opcional (250000 por omisión; mínimo 100000).
+
+1. Al pasar del límite, el mod pide a Claude terminar el paso en curso, actualizar `handoff.md`
+   y acabar con la línea `REINICIO LISTO`.
+2. Comprueba que el handoff se escribió después de pedirlo y mide entre 200 y 10,000 bytes; que
+   no hay subagentes ni tareas en segundo plano; y que no tienes un mensaje a medio escribir.
+3. Limpia la conversación en el mismo panel. La sesión nueva recibe el handoff y tus últimos
+   mensajes literales, dice `RETOMADO: …` y sigue. Si esperaba una respuesta tuya, repite la
+   pregunta y se detiene.
+
+Si algo no cuadra, no limpia: pide corregirlo, espera o te avisa, y lo reintenta a los 20 minutos.
+Si escribes mientras tanto, tu mensaje manda. La conversación anterior queda guardada (`/resume`).
+La compactación automática sigue como red.
+
+**Límites.** Solo funciona en la terminal. Lo que no llegue al handoff ni a los últimos mensajes
+no pasa a la sesión nueva, aunque se puede buscar en la anterior. Un `/goal` se pierde al limpiar.
+Los mensajes se leen con el hook `hilo.py` de este repo; sin él, la sesión nueva solo tiene el handoff.
 
 Licencia: MIT (ver [../../LICENSE](../../LICENSE)).

@@ -167,7 +167,7 @@ omitirlos).
 | `tdd-gate` | Pregunta una vez por sesión si se edita código de producción sin haber tocado antes una prueba. |
 | `spec-gate` | Pregunta una vez por sesión si se edita código de producción sin una spec reciente. |
 | `guard-kill-visible` | Avisa cuando un comando mata procesos por nombre. Solo avisa, no bloquea. |
-| `ctx-budget` | Avisa al cruzar el 70 % y el 85 % del contexto, y le pide a Claude actualizar `handoff.md` antes de que se compacte. |
+| `ctx-budget` | Avisa al cruzar el 70 % y el 85 % del contexto, y le pide a Claude actualizar `handoff.md` antes de que se compacte. En los proyectos de `~/.claude/ctx-budget.json`, reinicia solo la sesión cargada (ver su [README](../mods/ctx-budget/README.md)). |
 | `sound-notify` | Avisa al terminar un turno largo y cuando Claude espera un permiso. |
 | `jev-reintento` | Si la misma herramienta falla dos veces seguidas con el mismo error, consulta a Jev (`jev-reintento.py --consultar`) y pasa su sugerencia a Claude como nota. Usa `tool.call`, así que no lanza procesos cuando la herramienta funciona. Sustituye al hook de `settings.json` del mismo nombre. |
 | `tablero` | Panel en español con todo el estado de la sesión, sin duplicados: modelo, contexto, cache, costo y presupuesto, cupos, git y CI, planes (herramienta `mcp__tablero__plan_progress`), subagentes, Jev, Aduana, gasto, otras sesiones, permisos y modo caveman. Con él activo, la statusline no imprime nada. Derivado de Flightdeck (MIT). |

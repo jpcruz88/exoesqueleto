@@ -1,5 +1,12 @@
 export const UMBRALES = [70, 85] as const
 
+/** Donde Claude Code compacta por omisión en modelos de 1 millón (v2.1.334+): el 100 % útil. */
+const COMPACTA_EN = 367_000
+
+/** Porcentaje hasta la compactación, no hasta la ventana del modelo: con 1 millón, el 70 % no llegaba nunca. */
+export const porcentajeReal = (c: { tokens?: number; window: number; percent?: number }): number | undefined =>
+  c.tokens === undefined ? c.percent : (c.tokens / Math.min(c.window, COMPACTA_EN)) * 100
+
 /** true = ese umbral ya avisó y sigue sin rearmarse. */
 export type Armado = Record<number, boolean>
 
