@@ -6,6 +6,11 @@ cada una se publica sola en [Releases](https://github.com/jpcruz88/claude-code-e
 Las entradas anteriores a la 1.0.0 van por fecha. Los mods tienen su propia versión y su
 propio changelog en `mods/<nombre>/`.
 
+## 2.2.0 — 2026-12-28
+
+- **Reinicio automático de sesiones cargadas (ctx-budget 0.3.0), apagado por omisión:** en los proyectos que elijas, la sesión guarda el handoff, se abre limpia en el mismo panel y sigue sola. Una sesión muy larga se compactaba decenas de veces y cada vez perdía detalle.
+- **Los avisos de contexto vuelven a salir con modelos de 1 millón de tokens:** se medían contra la ventana del modelo, y Claude Code compacta mucho antes.
+
 ## 2.1.1 — 2026-12-26
 
 - **El CI revisa secretos y privacidad en un trabajo propio:** antes iban después de las pruebas y, si una fallaba, no corrían.

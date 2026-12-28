@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { evaluar } from './umbrales'
+import { evaluar, porcentajeReal } from './umbrales'
 
 test('cruzar 70 avisa una sola vez', () => {
   const primera = evaluar(72, {})
@@ -23,4 +23,10 @@ test('percent ausente no avisa ni cambia el armado', () => {
   const r = evaluar(undefined, armado)
   expect(r.avisar).toEqual([])
   expect(r.armado).toEqual(armado)
+})
+
+test('en un modelo de 1 millón el porcentaje cuenta hasta la compactación', () => {
+  expect(Math.round(porcentajeReal({ tokens: 260_000, window: 1_000_000, percent: 26 })!)).toBe(71)
+  expect(porcentajeReal({ tokens: 100_000, window: 200_000, percent: 50 })).toBe(50)
+  expect(porcentajeReal({ window: 200_000, percent: 71 })).toBe(71)
 })

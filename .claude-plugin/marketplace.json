@@ -10,8 +10,8 @@
     {
       "name": "ctx-budget",
       "source": "./mods/ctx-budget",
-      "description": "Avisa cuando el contexto cruza el 70 % y el 85 %, y pide a Claude guardar el handoff",
-      "version": "0.2.0"
+      "description": "Avisa cuando el contexto se llena, pide a Claude guardar el handoff y, si lo activas, reinicia solo las sesiones cargadas",
+      "version": "0.3.0"
     },
     {
       "name": "guard-kill-visible",
