@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.3.1
+
+- Si algo impide limpiar (un subagente, una tarea, un mensaje a medio escribir, un diálogo o un
+  error), lo vuelve a mirar cada minuto sin límite. Antes se rendía a los 30 minutos y, con la
+  sesión quieta, no lo intentaba más; un error al comprobar lo detenía sin avisar.
+- A los cinco minutos de espera avisa del motivo, una vez.
+- Anota cada decisión en `~/.claude/ctx-budget.log`, sin el texto de los mensajes.
+
 ## 0.3.0
 
 - **Reinicio automático, apagado por omisión.** En los proyectos de `~/.claude/ctx-budget.json`,

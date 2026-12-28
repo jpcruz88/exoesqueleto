@@ -6,6 +6,11 @@ cada una se publica sola en [Releases](https://github.com/jpcruz88/claude-code-e
 Las entradas anteriores a la 1.0.0 van por fecha. Los mods tienen su propia versión y su
 propio changelog en `mods/<nombre>/`.
 
+## 2.2.1 — 2026-12-28
+
+- **`hilo.py` ya no pierde lo que escribes mientras Claude trabaja:** Claude Code guarda esos mensajes de otra forma y el hook los omitía. Faltaban al compactar, al reanudar y al buscar en sesiones pasadas.
+- **El reinicio automático ya no se rinde en silencio (ctx-budget 0.3.1):** espera lo que haga falta, avisa a los cinco minutos y anota cada decisión y su motivo en `~/.claude/ctx-budget.log`.
+
 ## 2.2.0 — 2026-12-28
 
 - **Reinicio automático de sesiones cargadas (ctx-budget 0.3.0), apagado por omisión:** en los proyectos que elijas, la sesión guarda el handoff, se abre limpia en el mismo panel y sigue sola. Una sesión muy larga se compactaba decenas de veces y cada vez perdía detalle.
