@@ -3,7 +3,7 @@
 ## 0.3.0
 
 - **Reinicio automático, apagado por omisión.** En los proyectos de `~/.claude/ctx-budget.json`,
-  al pasar de 250 mil tokens pide a Claude cerrar el paso en curso y guardar el handoff. Cuando
+  al pasar de 190 mil tokens pide a Claude cerrar el paso en curso y guardar el handoff. Cuando
   Claude da la señal y el mod comprueba que el handoff es nuevo y que no queda nada corriendo ni
   un mensaje a medio escribir, limpia la conversación y la sesión nueva sigue sola. Ante la duda
   no limpia: avisa y lo vuelve a intentar a los 20 minutos.

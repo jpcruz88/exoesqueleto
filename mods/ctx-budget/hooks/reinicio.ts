@@ -3,8 +3,8 @@
 
 /** Última línea con la que Claude dice que ya guardó todo y se puede limpiar. */
 export const SENAL = 'REINICIO LISTO'
-/** Tokens desde los que se pide cerrar. La compactación automática llega cerca de 367 mil y queda como red. */
-const TOKENS = 250_000
+/** Tokens desde los que se pide cerrar: antes de los 200 mil, donde Claude Code compacta si la sesión queda quieta una hora. */
+const TOKENS = 190_000
 const TOKENS_MIN = 100_000
 /** Lo que un hook de SessionStart puede inyectar sin que Claude Code lo recorte. */
 const HANDOFF_MAX = 10_000

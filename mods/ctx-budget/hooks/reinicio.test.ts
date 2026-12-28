@@ -15,9 +15,9 @@ test('sin config, o con una rota, no hay reinicio en ningún proyecto', () => {
 })
 
 test('la config vale para el proyecto exacto y admite otro umbral razonable', () => {
-  expect(leerConfig('{"proyectos":["/x/p"]}', '/x/p')).toEqual({ tokens: 250_000 })
+  expect(leerConfig('{"proyectos":["/x/p"]}', '/x/p')).toEqual({ tokens: 190_000 })
   expect(leerConfig('{"proyectos":["/x/p"],"tokens":180000}', '/x/p')).toEqual({ tokens: 180_000 })
-  expect(leerConfig('{"proyectos":["/x/p"],"tokens":10}', '/x/p')).toEqual({ tokens: 250_000 })
+  expect(leerConfig('{"proyectos":["/x/p"],"tokens":10}', '/x/p')).toEqual({ tokens: 190_000 })
   expect(leerConfig('{"proyectos":["/x/p"]}', '/x/p/sub')).toBeNull()
 })
 
@@ -141,12 +141,12 @@ test('en un proyecto sin activar nunca pide cerrar ni limpia', async ($, on) => 
   expect(m.limpiezas).toBe(0)
 })
 
-test('al pasar de 250 mil pide cerrar una sola vez y sin cortar el turno', async ($, on) => {
+test('al pasar de 190 mil pide cerrar una sola vez y sin cortar el turno', async ($, on) => {
   const m = motor(on, { config: CONFIG })
-  await medir($, m, 249_000)
+  await medir($, m, 189_000)
   expect(m.enviados).toHaveLength(0)
-  await medir($, m, 251_000)
-  await medir($, m, 260_000)
+  await medir($, m, 191_000)
+  await medir($, m, 200_000)
   expect(m.enviados).toHaveLength(1)
   expect(m.enviados[0]!.wait).toBe(false)
   expect(m.enviados[0]!.text).toContain(SENAL)
@@ -165,7 +165,7 @@ test('en un turno largo lo nota entre herramientas, sin esperar al final', async
 // comprueba que se pide una vez y a tiempo; lo que sigue se ensaya en una sesión real.
 test('con la señal y el handoff guardado pide limpiar, una vez', async ($, on) => {
   const m = motor(on, { config: CONFIG })
-  await medir($, m, 251_000)
+  await medir($, m, 191_000)
   await cerrar($, m)
   await m.reloj.advance(5 * MIN)
   expect(m.limpiezas).toBe(1)
@@ -193,7 +193,7 @@ test('la señal sin que nadie la pidiera no limpia', async ($, on) => {
 
 test('si el turno se interrumpe o falla, no limpia', async ($, on) => {
   const m = motor(on, { config: CONFIG })
-  await medir($, m, 251_000)
+  await medir($, m, 191_000)
   m.handoffAt = 10 * MIN
   await terminar($, SENAL, 'aborted')
   await terminar($, SENAL, 'error')
@@ -205,7 +205,7 @@ test('con el handoff viejo pide corregirlo dos veces; después avisa y se detien
   const m = motor(on, { config: CONFIG })
   m.handoffAt = 0
   await m.reloj.advance(MIN)
-  await medir($, m, 251_000)
+  await medir($, m, 191_000)
   for (let i = 0; i < 4; i++) {
     await terminar($, SENAL)
     await m.reloj.advance(2000)
@@ -217,7 +217,7 @@ test('con el handoff viejo pide corregirlo dos veces; después avisa y se detien
 
 test('con un texto a medias espera y reinicia cuando la caja queda vacía', async ($, on) => {
   const m = motor(on, { config: CONFIG })
-  await medir($, m, 251_000)
+  await medir($, m, 191_000)
   m.borrador = 'oye, y si'
   await cerrar($, m)
   expect(m.limpiezas).toBe(0)
@@ -228,7 +228,7 @@ test('con un texto a medias espera y reinicia cuando la caja queda vacía', asyn
 
 test('con una tarea en segundo plano espera a que el turno siguiente termine sin ella', async ($, on) => {
   const m = motor(on, { config: CONFIG })
-  await medir($, m, 251_000)
+  await medir($, m, 191_000)
   await ($ as any).classic.Stop({ hook_event_name: 'Stop', stop_hook_active: false, background_tasks: [{ id: '1', status: 'running' }] })
   await cerrar($, m)
   await m.reloj.advance(5 * MIN)
@@ -240,7 +240,7 @@ test('con una tarea en segundo plano espera a que el turno siguiente termine sin
 
 test('si el usuario escribe antes de limpiar, su mensaje manda y se cancela', async ($, on) => {
   const m = motor(on, { config: CONFIG })
-  await medir($, m, 251_000)
+  await medir($, m, 191_000)
   m.agentes = [{ status: 'running' }]
   await cerrar($, m)
   await $.prompt.submit({ text: 'espera, cambia esto', wait: true, origin: { kind: 'composer' } })
@@ -251,7 +251,7 @@ test('si el usuario escribe antes de limpiar, su mensaje manda y se cancela', as
 
 test('si Claude Code niega la limpieza, avisa y no manda el arranque', async ($, on) => {
   const m = motor(on, { config: CONFIG, carga: 'niega' })
-  await medir($, m, 251_000)
+  await medir($, m, 191_000)
   await cerrar($, m)
   expect(m.enviados).toHaveLength(1)
   expect(m.avisos.some(a => a.includes('hay un diálogo abierto'))).toBe(true)
@@ -259,11 +259,11 @@ test('si Claude Code niega la limpieza, avisa y no manda el arranque', async ($,
 
 test('si la sesión se compacta antes de cerrar, vuelve a empezar la cuenta', async ($, on) => {
   const m = motor(on, { config: CONFIG })
-  await medir($, m, 251_000)
+  await medir($, m, 191_000)
   await $.session.compact({ trigger: 'auto', messages: [{ role: 'user', text: 'hola', toolUses: [] }] } as never)
   await cerrar($, m)
   expect(m.limpiezas).toBe(0)
-  await medir($, m, 252_000)
+  await medir($, m, 192_000)
   expect(m.enviados).toHaveLength(2)
 })
 
@@ -271,14 +271,14 @@ test('si se rinde, lo vuelve a pedir pasados 20 minutos, no antes', async ($, on
   const m = motor(on, { config: CONFIG })
   m.handoffAt = 0
   await m.reloj.advance(MIN)
-  await medir($, m, 251_000)
+  await medir($, m, 191_000)
   for (let i = 0; i < 3; i++) {
     await terminar($, SENAL)
     await m.reloj.advance(2000)
   }
-  await medir($, m, 252_000)
+  await medir($, m, 192_000)
   expect(m.enviados).toHaveLength(3)
   await m.reloj.advance(21 * MIN)
-  await medir($, m, 253_000)
+  await medir($, m, 193_000)
   expect(m.enviados).toHaveLength(4)
 })

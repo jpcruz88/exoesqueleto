@@ -17,10 +17,11 @@ Está apagado. Se activa por proyecto en `~/.claude/ctx-budget.json`, con la rut
 carpeta donde abres Claude. El archivo se lee cada vez: no hace falta reiniciar para cambiarlo.
 
 ```json
-{ "proyectos": ["/ruta/al/proyecto"], "tokens": 250000 }
+{ "proyectos": ["/ruta/al/proyecto"], "tokens": 190000 }
 ```
 
-`tokens` es opcional (250000 por omisión; mínimo 100000).
+`tokens` es opcional (190000 por omisión; mínimo 100000). Desde 200000, Claude Code también
+compacta las sesiones que llevan cerca de una hora quietas: con un límite más alto, se adelantaría.
 
 1. Al pasar del límite, el mod pide a Claude terminar el paso en curso, actualizar `handoff.md`
    y acabar con la línea `REINICIO LISTO`.
