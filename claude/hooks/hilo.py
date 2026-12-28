@@ -104,18 +104,37 @@ def _mensaje_del_usuario(d):
     return texto
 
 
+def _de_la_cola(d):
+    """Lo que el usuario escribió mientras Claude trabajaba, con la forma de un mensaje normal.
+
+    Claude Code lo guarda como adjunto `queued_command`, no como línea de usuario. Lo que
+    mandan un mod, otra sesión o una tarea terminada llega igual, pero con otro origen."""
+    adjunto = d.get("attachment")
+    if not isinstance(adjunto, dict) or adjunto.get("type") != "queued_command":
+        return None
+    origen = adjunto.get("origin")
+    if not isinstance(origen, dict) or origen.get("kind") != "human":
+        return None
+    return {"type": "user", "timestamp": d.get("timestamp"), "origin": origen,
+            "message": {"content": adjunto.get("prompt")}}
+
+
 def _lineas(archivo, solo_usuario=False):
     """Las líneas de la transcripción que son de usuario o de Claude, ya como dict."""
     try:
         with open(archivo, encoding="utf-8", errors="replace") as f:
             for linea in f:
-                if '"user"' not in linea and (solo_usuario or '"assistant"' not in linea):
+                if '"user"' not in linea and '"queued_command"' not in linea and (solo_usuario or '"assistant"' not in linea):
                     continue
                 try:
                     d = json.loads(linea)
                 except ValueError:
                     continue
-                if isinstance(d, dict) and d.get("type") in ("user", "assistant"):
+                if not isinstance(d, dict):
+                    continue
+                if d.get("type") == "attachment":
+                    d = _de_la_cola(d) or {}
+                if d.get("type") in ("user", "assistant"):
                     yield d
     except OSError:
         return
