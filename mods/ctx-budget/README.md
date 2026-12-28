@@ -31,7 +31,9 @@ compacta las sesiones que llevan cerca de una hora quietas: con un límite más 
    mensajes literales, dice `RETOMADO: …` y sigue. Si esperaba una respuesta tuya, repite la
    pregunta y se detiene.
 
-Si algo no cuadra, no limpia: pide corregirlo, espera o te avisa, y lo reintenta a los 20 minutos.
+Si el handoff no está bien, pide corregirlo hasta dos veces; después avisa y lo vuelve a pedir pasados
+20 minutos. Si algo más lo impide, lo mira cada minuto y a los cinco te avisa del motivo. Cada
+decisión queda en `~/.claude/ctx-budget.log`, sin el texto de los mensajes.
 Si escribes mientras tanto, tu mensaje manda. La conversación anterior queda guardada (`/resume`).
 La compactación automática sigue como red.
 

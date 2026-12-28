@@ -43,6 +43,13 @@ def usuario(texto, hora="2026-11-11T14:00:00.000Z", **extra):
     return d
 
 
+def en_cola(texto, clase="human", hora="2026-11-11T14:00:10.000Z"):
+    """Lo que llega mientras Claude trabaja: Claude Code no lo guarda como mensaje «user»."""
+    return {"type": "attachment", "timestamp": hora,
+            "attachment": {"type": "queued_command", "prompt": texto, "commandMode": "prompt",
+                           "origin": {"kind": clase}}}
+
+
 def claude(texto, hora="2026-11-11T14:00:30.000Z"):
     return {"type": "assistant", "timestamp": hora,
             "message": {"role": "assistant", "content": [{"type": "text", "text": texto}]}}
@@ -120,6 +127,16 @@ class Extraer(ConProyectos):
     def test_ignora_lo_que_no_escribio_el_usuario(self):
         f = self.sesion("s", [usuario("lo único real")] + RUIDO)
         self.assertEqual([m["texto"] for m in hilo.extraer(f)["mensajes"]], ["lo único real"])
+
+    def test_lo_escrito_mientras_claude_trabaja_tambien_cuenta(self):
+        archivo = self.sesion("s1", [
+            usuario("uno"), en_cola("dos, sin esperar"),
+            en_cola("<task-notification>x</task-notification>", "task-notification"),
+            en_cola("aviso de un mod", "plugin"), en_cola("otra sesión", "peer"),
+            claude("va"), usuario("tres")])
+        for solo_usuario in (False, True):
+            mensajes = hilo.extraer(archivo, solo_usuario)["mensajes"]
+            self.assertEqual([m["texto"] for m in mensajes], ["uno", "dos, sin esperar", "tres"])
 
     def test_un_comando_con_argumentos_cuenta_como_mensaje(self):
         orden = ("<command-name>/goal</command-name>\n<command-message>goal</command-message>\n"

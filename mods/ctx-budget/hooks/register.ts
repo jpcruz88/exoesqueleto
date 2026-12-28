@@ -5,12 +5,14 @@ import { evaluar, notaHandoff, porcentajeReal, type Armado } from './umbrales'
 const MINUTO = 60_000
 /** Cada cuánto se mira el contexto dentro de un turno largo. */
 const CADA = 20_000
-const REINTENTOS_MAX = 30
+/** Minutos esperando tras los que se avisa por qué no se ha reiniciado. */
+const AVISO_ESPERA = 5
+const RENGLONES_MAX = 300
 const CORRECCIONES_MAX = 2
 const MENSAJES_MAX = 6000
 
 /** El cierre pedido a Claude: cuándo, cuántas veces se corrigió y qué intento de limpiar está vigente. */
-type Cierre = { pedidoAt: number; correcciones: number; intento: number }
+type Cierre = { pedidoAt: number; correcciones: number; intento: number; motivo: string }
 type Estado = {
   cierre: Cierre | null
   intentos: number
@@ -30,6 +32,21 @@ async function rutas($: EngineInterface) {
   return { casa, handoff: rutaHandoff(casa, cwd), config: leerConfig(texto, cwd) }
 }
 
+/** Anota en `~/.claude/ctx-budget.log` qué decidió y por qué. Nunca lo que dicen los mensajes. */
+async function anotar($: EngineInterface, texto: string) {
+  try {
+    const { casa } = await rutas($)
+    const archivo = `${casa}/.claude/ctx-budget.log`
+    const [ahora, sesion, cwd, antes] = await Promise.all([
+      $.clock.now(), $.session.id(), $.session.cwd(), $.fs.read(archivo).catch(() => ''),
+    ])
+    const renglones = [...String(antes).split('\n').filter(Boolean), `${new Date(ahora).toISOString()} ${sesion.slice(0, 8)} ${cwd}: ${texto}`]
+    await $.fs.write(archivo, `${renglones.slice(-RENGLONES_MAX).join('\n')}\n`)
+  } catch (error) {
+    $.ui.log(`ctx-budget: no se pudo anotar «${texto}»: ${String(error)}`)
+  }
+}
+
 async function avisar($: EngineInterface, texto: string) {
   $.ui.toast(texto)
   await $.ui.notify(texto, { title: 'ctx-budget' })
@@ -39,6 +56,7 @@ async function avisar($: EngineInterface, texto: string) {
 async function desistir($: EngineInterface, s: Estado, texto: string) {
   s.cierre = null
   s.ultimoAt = await $.clock.now()
+  await anotar($, texto)
   await avisar($, texto)
 }
 
@@ -48,7 +66,8 @@ async function pedirCierre($: EngineInterface, s: Estado, tokens: number | undef
   if (muyPronto(ahora, s.ultimoAt)) return
   const { config, handoff } = await rutas($)
   if (config === null || tokens < config.tokens || s.cierre !== null) return
-  s.cierre = { pedidoAt: ahora, correcciones: 0, intento: 0 }
+  s.cierre = { pedidoAt: ahora, correcciones: 0, intento: 0, motivo: '' }
+  void anotar($, `se pidió cerrar con ${Math.round(tokens / 1000)} mil tokens`)
   $.ui.toast('Sesión cargada: se guarda el handoff y se abre limpia')
   // Desde un reloj: dentro de un tool.call, Claude Code no admite el mensaje.
   $.clock.after(0, async () => {
@@ -56,13 +75,33 @@ async function pedirCierre($: EngineInterface, s: Estado, tokens: number | undef
       await $.prompt.submit({ text: textoCierre(tokens, handoff), wait: false })
     } catch (error) {
       s.cierre = null
-      $.ui.log(`ctx-budget: no se pudo pedir el cierre: ${String(error)}`)
+      await anotar($, `no se pudo pedir el cierre: ${String(error)}`)
     }
   })
 }
 
-/** Limpia si todo está en orden; si no, pide corregir, espera un minuto o se rinde avisando. */
+/** Lo que solo necesita tiempo se vuelve a mirar cada minuto, sin límite: la sesión quieta no tiene otro aviso. */
+async function esperar($: EngineInterface, s: Estado, intento: number, vez: number, motivo: string) {
+  if (s.cierre === null || s.cierre.intento !== intento) return
+  $.clock.after(MINUTO, () => intentar($, s, intento, vez + 1))
+  if (s.cierre.motivo !== motivo) {
+    s.cierre.motivo = motivo
+    await anotar($, `espera: ${motivo}`)
+  }
+  if (vez === AVISO_ESPERA) await avisar($, `La sesión espera para reiniciarse: ${motivo}`)
+}
+
+/** Un error al comprobar no puede dejar el reinicio a medias y en silencio. */
 async function intentar($: EngineInterface, s: Estado, intento: number, vez: number) {
+  try {
+    await comprobar($, s, intento, vez)
+  } catch (error) {
+    await esperar($, s, intento, vez, String(error))
+  }
+}
+
+/** Limpia si todo está en orden; si no, pide corregir o espera. */
+async function comprobar($: EngineInterface, s: Estado, intento: number, vez: number) {
   if (s.cierre === null || s.cierre.intento !== intento) return
   const { casa, handoff } = await rutas($)
   const [archivo, agentes, caja] = await Promise.all([
@@ -80,27 +119,23 @@ async function intentar($: EngineInterface, s: Estado, intento: number, vez: num
   if (motivo?.corrige === 'claude') {
     if (s.cierre.correcciones >= CORRECCIONES_MAX) return desistir($, s, `No se reinició la sesión: ${motivo.texto}`)
     s.cierre.correcciones++
+    await anotar($, `se pidió corregir: ${motivo.texto}`)
     await $.prompt.submit({ text: textoCorreccion(motivo.texto, handoff) }).catch(() => undefined)
     return
   }
-  if (motivo !== null) {
-    if (vez >= REINTENTOS_MAX) return desistir($, s, `No se reinició la sesión: ${motivo.texto}`)
-    $.clock.after(MINUTO, () => intentar($, s, intento, vez + 1))
-    return
-  }
-  await reiniciar($, s, casa, handoff)
-}
-
-async function reiniciar($: EngineInterface, s: Estado, casa: string, handoff: string) {
+  if (motivo !== null) return esperar($, s, intento, vez, motivo.texto)
+  const anterior = await $.session.id()
+  const hilo = await $.process.run(['python3', `${casa}/.claude/hooks/hilo.py`, 'ver', anterior]).catch(() => null)
+  const mensajes = hilo !== null && hilo.exitCode === 0 ? ultimosMensajes(hilo.stdout, MENSAJES_MAX) : ''
+  if (s.cierre === null || s.cierre.intento !== intento) return
+  const freno = await $.session.load({ messages: [] }).then(r => r.skip, error => String(error))
+  if (freno !== undefined && await $.session.id() === anterior) return esperar($, s, intento, vez, freno)
+  // Desde aquí la conversación ya está limpia: repetir el intento la borraría otra vez.
+  s.cierre = null
   try {
-    const anterior = await $.session.id()
-    const hilo = await $.process.run(['python3', `${casa}/.claude/hooks/hilo.py`, 'ver', anterior]).catch(() => null)
-    const mensajes = hilo !== null && hilo.exitCode === 0 ? ultimosMensajes(hilo.stdout, MENSAJES_MAX) : ''
-    const r = await $.session.load({ messages: [] })
-    if (r.skip !== undefined) return await desistir($, s, `No se reinició la sesión: ${r.skip}`)
-    s.cierre = null
     s.ultimoAt = await $.clock.now()
     s.porConfirmar = true
+    await anotar($, `reiniciada; seguía a ${anterior.slice(0, 8)}`)
     await $.prompt.submit({ text: textoArranque(anterior, mensajes, handoff) })
   } catch (error) {
     await desistir($, s, `El reinicio de la sesión falló: ${String(error)}. Escribe «sigue con el handoff».`)
@@ -157,7 +192,9 @@ export const register: Register = on => {
     if (s.porConfirmar) {
       s.porConfirmar = false
       const textos = (await $.session.messages()).filter(m => m.role === 'assistant').map(m => m.text)
-      if (!confirma([...textos, e.answer])) await avisar($, 'La sesión nueva no confirmó que retomó el trabajo: revísala')
+      const retomo = confirma([...textos, e.answer])
+      await anotar($, retomo ? 'retomó el trabajo' : 'no confirmó que retomó el trabajo')
+      if (!retomo) await avisar($, 'La sesión nueva no confirmó que retomó el trabajo: revísala')
     }
     if (s.cierre !== null && e.reason === 'answer' && daSenal(e.answer)) {
       const intento = ++s.intentos
@@ -169,7 +206,10 @@ export const register: Register = on => {
   })
 
   on('session.compact', ($, e, next) => {
-    if (e.agentId === undefined && e.trigger !== 'precompute') s.cierre = null
+    if (e.agentId === undefined && e.trigger !== 'precompute') {
+      if (s.cierre !== null) void anotar($, 'se compactó antes de reiniciar')
+      s.cierre = null
+    }
     return next(e)
   })
 
@@ -178,6 +218,7 @@ export const register: Register = on => {
   on('prompt.submit', ($, e, next) => {
     if (e.origin?.kind === 'plugin' && e.origin.name === 'ctx-budget') return next(e)
     // Algo nuevo entró: el handoff ya no lo cuenta, así que el cierre se vuelve a pedir después.
+    if (s.cierre !== null) void anotar($, `se canceló: entró un mensaje (${e.origin?.kind ?? 'sin origen'})`)
     s.cierre = null
     if (pendiente === undefined || e.command) return next(e)
     const nota = notaHandoff(pendiente)

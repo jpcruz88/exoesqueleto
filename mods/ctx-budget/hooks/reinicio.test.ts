@@ -74,7 +74,7 @@ test('la ruta del handoff es la de la carpeta de memoria', () => {
 
 const CONFIG = '{"proyectos":["/x/p"]}'
 
-const motor = (on: On, o: { config?: string; carga?: 'niega'; windows?: boolean } = {}) => {
+const motor = (on: On, o: { config?: string; windows?: boolean } = {}) => {
   const m = {
     reloj: mock.clock(on),
     enviados: [] as { text: string; wait?: boolean }[],
@@ -84,6 +84,9 @@ const motor = (on: On, o: { config?: string; carga?: 'niega'; windows?: boolean 
     handoffAt: -1,
     borrador: '',
     agentes: [] as { status: string }[],
+    niega: false,
+    fallaAgentes: false,
+    registro: '',
   }
   on('ui.toast', (_$, e) => (m.avisos.push(e.text), { value: undefined }))
   on('ui.notify', (_$, e) => (m.avisos.push(e.text), { value: { isSent: true, channel: 'terminal_bell' } }) as never)
@@ -93,8 +96,10 @@ const motor = (on: On, o: { config?: string; carga?: 'niega'; windows?: boolean 
   on('env.get', (_$, e) => ({ value: e.name === (o.windows ? 'USERPROFILE' : 'HOME') ? '/h' : undefined }))
   on('fs.read', (_$, e) => {
     if (String(e.path).replace(/\\/g, '/').endsWith('/h/.claude/ctx-budget.json') && o.config !== undefined) return { value: o.config } as never
+    if (String(e.path).replace(/\\/g, '/').endsWith('/h/.claude/ctx-budget.log') && m.registro) return { value: m.registro } as never
     throw new Error('ENOENT')
   })
+  on('fs.write', (_$, e: any) => (m.registro = String(e.content ?? e.text ?? e.data), { value: undefined }) as never)
   on('fs.stat', () => {
     if (m.handoffAt < 0) throw new Error('ENOENT')
     return { value: { kind: 'file', size: 5000, mtimeMs: m.handoffAt, isLink: false } } as never
@@ -102,13 +107,16 @@ const motor = (on: On, o: { config?: string; carga?: 'niega'; windows?: boolean 
   on('session.usage', () => ({ value: { context: { window: 1_000_000, tokens: m.tokens }, rateLimits: [] } }) as never)
   on('session.measure', (_$, e) => ({ changed: e.changed }))
   on('session.load', (_$, e, next) => {
-    if (o.carga === 'niega') return { skip: 'hay un diálogo abierto' }
+    if (m.niega) return { skip: 'hay un diálogo abierto' }
     m.limpiezas++
     return next(e)
   })
   on('session.compact', (_$, e) => ({ messages: e.messages }) as never)
   on('prompt.read', () => ({ value: { text: m.borrador, cursor: 0 } }))
-  on('agent.list', () => ({ value: m.agentes }) as never)
+  on('agent.list', () => {
+    if (m.fallaAgentes) throw new Error('roster roto')
+    return { value: m.agentes } as never
+  })
   on('process.run', () => ({ value: { exitCode: 0, stdout: 'S\n\n[12-28 10:09] sigue con el folio', stderr: '' } }) as never)
   on('prompt.submit', (_$, e) => {
     m.enviados.push({ text: e.text, wait: e.wait })
@@ -175,6 +183,7 @@ test('con la señal y el handoff guardado pide limpiar, una vez', async ($, on) 
   await cerrar($, m)
   await m.reloj.advance(5 * MIN)
   expect(m.limpiezas).toBe(1)
+  expect(m.registro).toContain('reiniciada')
 })
 
 test('la sesión nueva confirma con una línea que empieza por RETOMADO, aunque luego siga trabajando', () => {
@@ -255,12 +264,64 @@ test('si el usuario escribe antes de limpiar, su mensaje manda y se cancela', as
   expect(m.limpiezas).toBe(0)
 })
 
-test('si Claude Code niega la limpieza, avisa y no manda el arranque', async ($, on) => {
-  const m = motor(on, { config: CONFIG, carga: 'niega' })
+test('si Claude Code niega la limpieza, no manda el arranque y lo intenta cada minuto', async ($, on) => {
+  const m = motor(on, { config: CONFIG })
+  m.niega = true
   await medir($, m, 191_000)
   await cerrar($, m)
   expect(m.enviados).toHaveLength(1)
-  expect(m.avisos.some(a => a.includes('hay un diálogo abierto'))).toBe(true)
+  expect(m.registro).toContain('hay un diálogo abierto')
+  m.niega = false
+  await m.reloj.advance(MIN)
+  expect(m.limpiezas).toBe(1)
+})
+
+test('lo que solo necesita tiempo se espera sin límite: una hora después todavía reinicia', async ($, on) => {
+  const m = motor(on, { config: CONFIG })
+  await medir($, m, 191_000)
+  m.agentes = [{ status: 'waiting' }]
+  await cerrar($, m)
+  await m.reloj.advance(60 * MIN)
+  expect(m.limpiezas).toBe(0)
+  m.agentes = []
+  await m.reloj.advance(MIN)
+  expect(m.limpiezas).toBe(1)
+})
+
+test('si lleva cinco minutos esperando, avisa por qué, una sola vez', async ($, on) => {
+  const m = motor(on, { config: CONFIG })
+  await medir($, m, 191_000)
+  m.borrador = 'oye'
+  await cerrar($, m)
+  const avisos = () => m.avisos.filter(a => a.includes('a medio escribir')).length
+  expect(avisos()).toBe(0)
+  await m.reloj.advance(6 * MIN)
+  const primero = avisos()
+  expect(primero).toBeGreaterThan(0)
+  await m.reloj.advance(20 * MIN)
+  expect(avisos()).toBe(primero)
+})
+
+test('un error al comprobar no detiene el reinicio en silencio: queda anotado y se repite', async ($, on) => {
+  const m = motor(on, { config: CONFIG })
+  await medir($, m, 191_000)
+  m.fallaAgentes = true
+  await cerrar($, m)
+  expect(m.registro).toContain('agent.list')
+  m.fallaAgentes = false
+  await m.reloj.advance(MIN)
+  expect(m.limpiezas).toBe(1)
+})
+
+test('el registro dice qué se pidió y qué lo frenó, sin el texto de nadie', async ($, on) => {
+  const m = motor(on, { config: CONFIG })
+  await medir($, m, 191_000)
+  m.borrador = 'secreto del usuario'
+  await cerrar($, m)
+  expect(m.registro).toContain('se pidió cerrar con 191 mil tokens')
+  expect(m.registro).toContain('hay un mensaje a medio escribir')
+  expect(m.registro).toContain('/x/p')
+  expect(m.registro).not.toContain('secreto')
 })
 
 test('si la sesión se compacta antes de cerrar, vuelve a empezar la cuenta', async ($, on) => {
