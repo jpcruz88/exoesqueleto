@@ -41,7 +41,8 @@ export type Situacion = {
   handoffTamano: number
   pedidoAt: number
   agentes: number
-  tareas: number
+  /** Tipo de cada tarea en segundo plano. */
+  tareas: string[]
   borrador: string
 }
 
@@ -51,7 +52,9 @@ export function motivoParaEsperar(s: Situacion): { texto: string; corrige: 'clau
   if (s.handoffTamano < HANDOFF_MIN) return { texto: 'el handoff está casi vacío', corrige: 'claude' }
   if (s.handoffTamano > HANDOFF_MAX) return { texto: `el handoff pasa de ${HANDOFF_MAX} bytes y llegaría recortado`, corrige: 'claude' }
   if (s.agentes > 0) return { texto: 'hay subagentes trabajando', corrige: 'tiempo' }
-  if (s.tareas > 0) return { texto: 'hay tareas en segundo plano', corrige: 'tiempo' }
+  // «monitor» es una vigilancia, como la de una página publicada: no termina nunca y no deja un resultado a medias.
+  const tareas = s.tareas.filter(t => t !== 'monitor')
+  if (tareas.length > 0) return { texto: `hay tareas en segundo plano (${tareas.join(', ')})`, corrige: 'tiempo' }
   if (s.borrador.trim() !== '') return { texto: 'hay un mensaje a medio escribir', corrige: 'tiempo' }
   return null
 }
@@ -71,7 +74,9 @@ export const textoCorreccion = (motivo: string, ruta: string) =>
 
 /** Los últimos mensajes de la salida de `hilo.py ver`, enteros, hasta `maximo` caracteres. */
 export function ultimosMensajes(hilo: string, maximo: number): string {
-  const partes = hilo.split(/\n\n(?=\[\d\d-\d\d \d\d:\d\d\] )/).slice(1).map(p => p.trim())
+  // Tras los mensajes, hilo.py añade los archivos editados y el último resumen.
+  const cuerpo = hilo.split(/\n\n(?:Archivos editados:\n|Resumen de la última compactación \()/)[0]!
+  const partes = cuerpo.split(/\n\n(?=\[\d\d-\d\d \d\d:\d\d\] )/).slice(1).map(p => p.trim())
   const dentro: string[] = []
   let libre = maximo
   for (const p of [...partes].reverse()) {

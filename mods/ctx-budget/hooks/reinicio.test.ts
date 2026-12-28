@@ -28,7 +28,7 @@ test('la señal solo cuenta si es la última línea, sola', () => {
   expect(daSenal('')).toBe(false)
 })
 
-const BIEN = { handoffAt: 200, handoffTamano: 5000, pedidoAt: 100, agentes: 0, tareas: 0, borrador: '' }
+const BIEN = { handoffAt: 200, handoffTamano: 5000, pedidoAt: 100, agentes: 0, tareas: [], borrador: '' }
 
 test('con todo en orden no hay motivo para esperar', () => {
   expect(motivoParaEsperar(BIEN)).toBeNull()
@@ -41,7 +41,7 @@ test('un handoff sin tocar, vacío o demasiado largo lo tiene que corregir Claud
 })
 
 test('agentes, tareas en segundo plano o un texto a medias solo piden esperar', () => {
-  for (const mal of [{ agentes: 1 }, { tareas: 2 }, { borrador: 'oye, y si' }]) {
+  for (const mal of [{ agentes: 1 }, { tareas: ['shell'] }, { borrador: 'oye, y si' }]) {
     expect(motivoParaEsperar({ ...BIEN, ...mal })?.corrige).toBe('tiempo')
   }
 })
@@ -51,6 +51,11 @@ test('los últimos mensajes van enteros, del más reciente hacia atrás, y dicen
   expect(ultimosMensajes(hilo, 1000)).toBe('[12-28 10:00] uno\n\n[12-28 10:05] dos\nsegunda línea\n\n[12-28 10:09] tres')
   expect(ultimosMensajes(hilo, 60)).toBe('(Hay mensajes anteriores que aquí no caben.)\n\n[12-28 10:05] dos\nsegunda línea\n\n[12-28 10:09] tres')
   expect(ultimosMensajes('nada', 100)).toBe('')
+})
+
+test('la lista de archivos y el resumen del final no ocupan el lugar de los mensajes', () => {
+  const hilo = 'S\n\n[12-28 10:09] uno\n\n[12-28 10:10] dos\n\nArchivos editados:\n- /a.py\n- /b.py\n\nResumen de la última compactación (escrito por el modelo, no literal):\n' + 'x'.repeat(9000)
+  expect(ultimosMensajes(hilo, 6000)).toBe('[12-28 10:09] uno\n\n[12-28 10:10] dos')
 })
 
 test('un último mensaje enorme se recorta y lo dice', () => {
@@ -237,6 +242,19 @@ test('con un texto a medias espera y reinicia cuando la caja queda vacía', asyn
   await cerrar($, m)
   expect(m.limpiezas).toBe(0)
   m.borrador = ''
+  await m.reloj.advance(MIN)
+  expect(m.limpiezas).toBe(1)
+})
+
+test('vigilar una página publicada no termina nunca: no frena el reinicio', async ($, on) => {
+  const m = motor(on, { config: CONFIG })
+  await medir($, m, 191_000)
+  const tarea = (type: string) => ({ id: type, type, status: 'running', description: 'x' })
+  await ($ as any).classic.Stop({ hook_event_name: 'Stop', stop_hook_active: false, background_tasks: [tarea('monitor'), tarea('shell')] })
+  await cerrar($, m)
+  expect(m.limpiezas).toBe(0)
+  expect(m.registro).toContain('segundo plano (shell)')
+  await ($ as any).classic.Stop({ hook_event_name: 'Stop', stop_hook_active: false, background_tasks: [tarea('monitor'), tarea('monitor')] })
   await m.reloj.advance(MIN)
   expect(m.limpiezas).toBe(1)
 })

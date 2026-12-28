@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.3.2
+
+- Las vigilancias (`monitor`), como la de una página publicada, ya no frenan el reinicio: no terminan
+  nunca. Comandos, subagentes y workflows lo siguen frenando.
+- La sesión nueva recibe solo los mensajes literales: la lista de archivos y el último resumen ocupaban
+  su lugar.
+- El registro dice de qué tipo son las tareas que se esperan.
+
 ## 0.3.1
 
 - Si algo impide limpiar (un subagente, una tarea, un mensaje a medio escribir, un diálogo o un

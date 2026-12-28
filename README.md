@@ -108,7 +108,7 @@ Cada mod es un plugin propio con sus pruebas; el repo es su propio marketplace
 | `secret-guard` | 0.2.0 | Bloquea escribir secretos; pregunta antes de leer archivos sensibles. |
 | `tdd-gate` | 0.1.1 | Pregunta si se edita código de producción sin haber tocado una prueba. |
 | `spec-gate` | 0.1.1 | Pregunta si se edita código de producción sin una spec reciente. |
-| `ctx-budget` | 0.3.1 | Avisa al 70 % y 85 % de contexto, pide guardar el handoff y, si lo activas, reinicia solo la sesión cargada. |
+| `ctx-budget` | 0.3.2 | Avisa al 70 % y 85 % de contexto, pide guardar el handoff y, si lo activas, reinicia solo la sesión cargada. |
 | `sound-notify` | 0.2.0 | Suena al terminar un turno largo o al pedir permiso. |
 | `jev-reintento` | 0.1.0 | Si un fallo se repite, consulta a Jev y pasa su sugerencia a Claude. |
 | `guard-kill-visible` | 0.1.0 | Avisa cuando un comando mata procesos por nombre. |

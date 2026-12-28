@@ -16,8 +16,8 @@ type Cierre = { pedidoAt: number; correcciones: number; intento: number; motivo:
 type Estado = {
   cierre: Cierre | null
   intentos: number
-  /** Tareas en segundo plano al terminar el último turno. */
-  tareas: number
+  /** Tipo de cada tarea en segundo plano al terminar el último turno. */
+  tareas: string[]
   miradoAt: number
   /** Cuándo se reinició, o se desistió, por última vez. */
   ultimoAt: number
@@ -143,7 +143,7 @@ async function comprobar($: EngineInterface, s: Estado, intento: number, vez: nu
 }
 
 export const register: Register = on => {
-  const s: Estado = { cierre: null, intentos: 0, tareas: 0, miradoAt: 0, ultimoAt: -Infinity, porConfirmar: false }
+  const s: Estado = { cierre: null, intentos: 0, tareas: [], miradoAt: 0, ultimoAt: -Infinity, porConfirmar: false }
   let armado: Armado = {}
   /** Umbral cruzado cuya nota de handoff aún no ha viajado con un mensaje. */
   let pendiente: number | undefined
@@ -182,7 +182,7 @@ export const register: Register = on => {
   })
 
   on('classic.Stop', ($, e, next) => {
-    s.tareas = (e.background_tasks ?? []).length
+    s.tareas = (e.background_tasks ?? []).map(t => t.type)
     return next(e)
   })
 
