@@ -74,7 +74,7 @@ test('la ruta del handoff es la de la carpeta de memoria', () => {
 
 const CONFIG = '{"proyectos":["/x/p"]}'
 
-const motor = (on: On, o: { config?: string; carga?: 'niega' } = {}) => {
+const motor = (on: On, o: { config?: string; carga?: 'niega'; windows?: boolean } = {}) => {
   const m = {
     reloj: mock.clock(on),
     enviados: [] as { text: string; wait?: boolean }[],
@@ -90,9 +90,9 @@ const motor = (on: On, o: { config?: string; carga?: 'niega' } = {}) => {
   on('ui.log', (_$, e) => (m.avisos.push(JSON.stringify(e)), { value: undefined }))
   on('session.id', () => ({ value: m.limpiezas ? 'nueva' : 'vieja' }))
   on('session.cwd', () => ({ value: '/x/p' }))
-  on('env.get', (_$, e) => ({ value: e.name === 'HOME' ? '/h' : undefined }))
+  on('env.get', (_$, e) => ({ value: e.name === (o.windows ? 'USERPROFILE' : 'HOME') ? '/h' : undefined }))
   on('fs.read', (_$, e) => {
-    if (e.path === '/h/.claude/ctx-budget.json' && o.config !== undefined) return { value: o.config } as never
+    if (String(e.path).replace(/\\/g, '/').endsWith('/h/.claude/ctx-budget.json') && o.config !== undefined) return { value: o.config } as never
     throw new Error('ENOENT')
   })
   on('fs.stat', () => {
@@ -150,6 +150,12 @@ test('al pasar de 190 mil pide cerrar una sola vez y sin cortar el turno', async
   expect(m.enviados).toHaveLength(1)
   expect(m.enviados[0]!.wait).toBe(false)
   expect(m.enviados[0]!.text).toContain(SENAL)
+})
+
+test('sin HOME, como en Windows, encuentra la config con USERPROFILE', async ($, on) => {
+  const m = motor(on, { config: CONFIG, windows: true })
+  await medir($, m, 191_000)
+  expect(m.enviados).toHaveLength(1)
 })
 
 test('en un turno largo lo nota entre herramientas, sin esperar al final', async ($, on) => {

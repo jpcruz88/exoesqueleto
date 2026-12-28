@@ -23,7 +23,8 @@ type Estado = {
 }
 
 async function rutas($: EngineInterface) {
-  const casa = (await $.env.get('HOME')) ?? ''
+  // Windows no siempre define HOME.
+  const casa = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) || ''
   const cwd = await $.session.cwd()
   const texto = await $.fs.read(`${casa}/.claude/ctx-budget.json`).catch(() => undefined)
   return { casa, handoff: rutaHandoff(casa, cwd), config: leerConfig(texto, cwd) }
