@@ -26,7 +26,7 @@ compacta las sesiones que llevan cerca de una hora quietas: con un límite más 
 1. Al pasar del límite, el mod pide a Claude terminar el paso en curso, actualizar `handoff.md`
    y acabar con la línea `REINICIO LISTO`.
 2. Comprueba que el handoff se escribió después de pedirlo y mide entre 200 y 10,000 bytes; que
-   no hay subagentes ni tareas en segundo plano; y que no tienes un mensaje a medio escribir.
+   no hay subagentes ni tareas en segundo plano (vigilar una página publicada no cuenta); y que no tienes un mensaje a medio escribir.
 3. Limpia la conversación en el mismo panel. La sesión nueva recibe el handoff y tus últimos
    mensajes literales, dice `RETOMADO: …` y sigue. Si esperaba una respuesta tuya, repite la
    pregunta y se detiene.

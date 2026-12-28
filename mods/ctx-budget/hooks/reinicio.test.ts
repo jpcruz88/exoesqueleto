@@ -28,7 +28,7 @@ test('la señal solo cuenta si es la última línea, sola', () => {
   expect(daSenal('')).toBe(false)
 })
 
-const BIEN = { handoffAt: 200, handoffTamano: 5000, pedidoAt: 100, agentes: 0, tareas: 0, borrador: '' }
+const BIEN = { handoffAt: 200, handoffTamano: 5000, pedidoAt: 100, agentes: 0, tareas: [], borrador: '' }
 
 test('con todo en orden no hay motivo para esperar', () => {
   expect(motivoParaEsperar(BIEN)).toBeNull()
@@ -41,7 +41,7 @@ test('un handoff sin tocar, vacío o demasiado largo lo tiene que corregir Claud
 })
 
 test('agentes, tareas en segundo plano o un texto a medias solo piden esperar', () => {
-  for (const mal of [{ agentes: 1 }, { tareas: 2 }, { borrador: 'oye, y si' }]) {
+  for (const mal of [{ agentes: 1 }, { tareas: ['shell'] }, { borrador: 'oye, y si' }]) {
     expect(motivoParaEsperar({ ...BIEN, ...mal })?.corrige).toBe('tiempo')
   }
 })
@@ -237,6 +237,19 @@ test('con un texto a medias espera y reinicia cuando la caja queda vacía', asyn
   await cerrar($, m)
   expect(m.limpiezas).toBe(0)
   m.borrador = ''
+  await m.reloj.advance(MIN)
+  expect(m.limpiezas).toBe(1)
+})
+
+test('vigilar una página publicada no termina nunca: no frena el reinicio', async ($, on) => {
+  const m = motor(on, { config: CONFIG })
+  await medir($, m, 191_000)
+  const tarea = (type: string) => ({ id: type, type, status: 'running', description: 'x' })
+  await ($ as any).classic.Stop({ hook_event_name: 'Stop', stop_hook_active: false, background_tasks: [tarea('monitor'), tarea('shell')] })
+  await cerrar($, m)
+  expect(m.limpiezas).toBe(0)
+  expect(m.registro).toContain('segundo plano (shell)')
+  await ($ as any).classic.Stop({ hook_event_name: 'Stop', stop_hook_active: false, background_tasks: [tarea('monitor'), tarea('monitor')] })
   await m.reloj.advance(MIN)
   expect(m.limpiezas).toBe(1)
 })
