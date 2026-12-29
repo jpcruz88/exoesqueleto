@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.3.4
+
+- Con dos reinicios seguidos sin que el usuario escriba, la sesión nueva recibe también los mensajes
+  literales de antes. Hasta ahora llegaba sin ninguno y solo quedaba lo que dijera el handoff.
+
 ## 0.3.3
 
 - Si la sesión se llena durante la pausa de 20 minutos entre reinicios, el mod la mira al acabar la
