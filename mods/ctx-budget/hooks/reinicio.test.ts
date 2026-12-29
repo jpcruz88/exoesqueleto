@@ -105,12 +105,14 @@ const motor = (on: On, o: { config?: string; windows?: boolean } = {}) => {
     niega: false,
     fallaAgentes: false,
     registro: '',
+    cwd: '/x/p',
   }
   on('ui.toast', (_$, e) => (m.avisos.push(e.text), { value: undefined }))
   on('ui.notify', (_$, e) => (m.avisos.push(e.text), { value: { isSent: true, channel: 'terminal_bell' } }) as never)
   on('ui.log', (_$, e) => (m.avisos.push(JSON.stringify(e)), { value: undefined }))
   on('session.id', () => ({ value: m.limpiezas ? 'nueva' : 'vieja' }))
-  on('session.cwd', () => ({ value: '/x/p' }))
+  on('session.root', () => ({ value: '/x/p' }))
+  on('session.cwd', () => ({ value: m.cwd }))
   on('env.get', (_$, e) => ({ value: e.name === (o.windows ? 'USERPROFILE' : 'HOME') ? '/h' : undefined }))
   on('fs.read', (_$, e) => {
     if (String(e.path).replace(/\\/g, '/').endsWith('/h/.claude/ctx-budget.json') && o.config !== undefined) return { value: o.config } as never
@@ -182,6 +184,15 @@ test('sin HOME, como en Windows, encuentra la config con USERPROFILE', async ($,
   const m = motor(on, { config: CONFIG, windows: true })
   await medir($, m, 191_000)
   expect(m.enviados).toHaveLength(1)
+})
+
+test('aunque un `cd` mueva la sesión a una subcarpeta, el reinicio sigue activo y usa el mismo handoff', async ($, on) => {
+  const m = motor(on, { config: CONFIG })
+  m.cwd = '/x/p/sub'
+  await medir($, m, 191_000)
+  expect(m.enviados).toHaveLength(1)
+  expect(m.enviados[0]!.text).toContain('/projects/-x-p/memory/handoff.md')
+  expect(m.registro).toContain(' /x/p: ')
 })
 
 test('en un turno largo lo nota entre herramientas, sin esperar al final', async ($, on) => {

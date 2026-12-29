@@ -31,9 +31,10 @@ type Estado = {
 async function rutas($: EngineInterface) {
   // Windows no siempre define HOME.
   const casa = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) || ''
-  const cwd = await $.session.cwd()
+  // La raíz, no cwd: un `cd` mueve cwd y el proyecto dejaría de reconocerse.
+  const raiz = await $.session.root()
   const texto = await $.fs.read(`${casa}/.claude/ctx-budget.json`).catch(() => undefined)
-  return { casa, handoff: rutaHandoff(casa, cwd), config: leerConfig(texto, cwd) }
+  return { casa, handoff: rutaHandoff(casa, raiz), config: leerConfig(texto, raiz) }
 }
 
 /** Anota en `~/.claude/ctx-budget.log` qué decidió y por qué. Nunca lo que dicen los mensajes. */
@@ -41,10 +42,10 @@ async function anotar($: EngineInterface, texto: string) {
   try {
     const { casa } = await rutas($)
     const archivo = `${casa}/.claude/ctx-budget.log`
-    const [ahora, sesion, cwd, antes] = await Promise.all([
-      $.clock.now(), $.session.id(), $.session.cwd(), $.fs.read(archivo).catch(() => ''),
+    const [ahora, sesion, raiz, antes] = await Promise.all([
+      $.clock.now(), $.session.id(), $.session.root(), $.fs.read(archivo).catch(() => ''),
     ])
-    const renglones = [...String(antes).split('\n').filter(Boolean), `${new Date(ahora).toISOString()} ${sesion.slice(0, 8)} ${cwd}: ${texto}`]
+    const renglones = [...String(antes).split('\n').filter(Boolean), `${new Date(ahora).toISOString()} ${sesion.slice(0, 8)} ${raiz}: ${texto}`]
     await $.fs.write(archivo, `${renglones.slice(-RENGLONES_MAX).join('\n')}\n`)
   } catch (error) {
     $.ui.log(`ctx-budget: no se pudo anotar «${texto}»: ${String(error)}`)

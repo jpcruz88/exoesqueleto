@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.3.6
+
+- El reinicio sigue activo aunque un `cd` mueva la sesión a una subcarpeta del proyecto. Antes se apagaba
+  sin avisar.
+
 ## 0.3.5
 
 - El aviso de una tarea en segundo plano que acaba mientras Claude cierra ya no cancela el cierre. Antes
