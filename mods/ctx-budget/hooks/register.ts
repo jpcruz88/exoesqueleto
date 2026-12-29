@@ -233,6 +233,8 @@ export const register: Register = on => {
   // y el texto que escribió queda intacto. Un comando no la gasta.
   on('prompt.submit', ($, e, next) => {
     if (e.origin?.kind === 'plugin' && e.origin.name === 'ctx-budget') return next(e)
+    // Una tarea que acaba antes de la señal entra en este mismo cierre: volver a pedirlo solo gasta contexto.
+    if (e.origin?.kind === 'task-notification' && s.cierre?.intento === 0) return next(e)
     // Algo nuevo entró: el handoff ya no lo cuenta, así que el cierre se vuelve a pedir después.
     if (s.cierre !== null) void anotar($, `se canceló: entró un mensaje (${e.origin?.kind ?? 'sin origen'})`)
     s.cierre = null

@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.3.5
+
+- El aviso de una tarea en segundo plano que acaba mientras Claude cierra ya no cancela el cierre. Antes
+  se volvía a pedir con cada aviso y la sesión podía compactarse sin llegar a reiniciarse.
+
 ## 0.3.4
 
 - Con dos reinicios seguidos sin que el usuario escriba, la sesión nueva recibe también los mensajes
