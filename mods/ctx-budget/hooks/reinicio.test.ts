@@ -64,6 +64,19 @@ test('un último mensaje enorme se recorta y lo dice', () => {
   expect(r.length).toBeLessThan(220)
 })
 
+test('con dos reinicios seguidos sin mensajes nuevos, los de antes no se pierden', () => {
+  const vacio = 'Sesión b. Mensajes del usuario, literales:\n\nArchivos editados:\n- /a.py'
+  expect(ultimosMensajes(vacio, 1000, '[12-28 19:00] no mandes nada')).toBe('[12-28 19:00] no mandes nada')
+})
+
+test('los mensajes nuevos van detrás de los de antes; si no caben todos, ceden los viejos y se dice', () => {
+  const hilo = 'S\n\n[12-28 19:30] sí'
+  expect(ultimosMensajes(hilo, 1000, '[12-28 19:00] uno')).toBe('[12-28 19:00] uno\n\n[12-28 19:30] sí')
+  const falta = '(Hay mensajes anteriores que aquí no caben.)'
+  expect(ultimosMensajes(hilo, 20, '[12-28 19:00] uno')).toBe(`${falta}\n\n[12-28 19:30] sí`)
+  expect(ultimosMensajes(hilo, 1000, `${falta}\n\n[12-28 19:00] uno`)).toBe(`${falta}\n\n[12-28 19:00] uno\n\n[12-28 19:30] sí`)
+})
+
 test('el arranque trae la sesión anterior, los mensajes y las tres reglas', () => {
   const t = textoArranque('abc', '[12-28 10:09] tres', '/h/handoff.md')
   for (const parte of ['abc', '[12-28 10:09] tres', '/h/handoff.md', 'RETOMADO:', 'no se repite', 'esperaba una respuesta']) {

@@ -6,6 +6,10 @@ cada una se publica sola en [Releases](https://github.com/jpcruz88/claude-code-e
 Las entradas anteriores a la 1.0.0 van por fecha. Los mods tienen su propia versión y su
 propio changelog en `mods/<nombre>/`.
 
+## 2.2.4 — 2026-12-28
+
+- **Los mensajes del usuario sobreviven a varios reinicios seguidos (ctx-budget 0.3.4):** si no escribía entre uno y otro, el segundo abría la sesión sin ningún mensaje literal.
+
 ## 2.2.3 — 2026-12-28
 
 - **Una sesión que se llena justo después de reiniciarse también se reinicia (ctx-budget 0.3.3):** si se quedaba quieta durante la pausa de 20 minutos, nada volvía a mirarla y se compactaba sola.

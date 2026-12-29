@@ -1,5 +1,5 @@
 {
   "name": "ctx-budget",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Avisa cuando el contexto se llena, pide a Claude guardar el handoff y, si lo activas, reinicia solo las sesiones cargadas"
 }

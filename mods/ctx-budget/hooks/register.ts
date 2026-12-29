@@ -24,6 +24,8 @@ type Estado = {
   porConfirmar: boolean
   /** Ya hay un reloj puesto para mirar el contexto al acabar la pausa. */
   repaso: boolean
+  /** Los mensajes literales con que arrancó la sesión que abrió el último reinicio. */
+  pasados: { sesion: string; mensajes: string } | null
 }
 
 async function rutas($: EngineInterface) {
@@ -138,7 +140,8 @@ async function comprobar($: EngineInterface, s: Estado, intento: number, vez: nu
   if (motivo !== null) return esperar($, s, intento, vez, motivo.texto)
   const anterior = await $.session.id()
   const hilo = await $.process.run(['python3', `${casa}/.claude/hooks/hilo.py`, 'ver', anterior]).catch(() => null)
-  const mensajes = hilo !== null && hilo.exitCode === 0 ? ultimosMensajes(hilo.stdout, MENSAJES_MAX) : ''
+  const previos = s.pasados?.sesion === anterior ? s.pasados.mensajes : ''
+  const mensajes = ultimosMensajes(hilo?.exitCode === 0 ? hilo.stdout : '', MENSAJES_MAX, previos)
   if (s.cierre === null || s.cierre.intento !== intento) return
   const freno = await $.session.load({ messages: [] }).then(r => r.skip, error => String(error))
   if (freno !== undefined && await $.session.id() === anterior) return esperar($, s, intento, vez, freno)
@@ -147,6 +150,7 @@ async function comprobar($: EngineInterface, s: Estado, intento: number, vez: nu
   try {
     s.ultimoAt = await $.clock.now()
     s.porConfirmar = true
+    s.pasados = { sesion: await $.session.id(), mensajes }
     await anotar($, `reiniciada; seguía a ${anterior.slice(0, 8)}`)
     await $.prompt.submit({ text: textoArranque(anterior, mensajes, handoff) })
   } catch (error) {
@@ -155,7 +159,7 @@ async function comprobar($: EngineInterface, s: Estado, intento: number, vez: nu
 }
 
 export const register: Register = on => {
-  const s: Estado = { cierre: null, intentos: 0, tareas: [], miradoAt: 0, ultimoAt: -Infinity, porConfirmar: false, repaso: false }
+  const s: Estado = { cierre: null, intentos: 0, tareas: [], miradoAt: 0, ultimoAt: -Infinity, porConfirmar: false, repaso: false, pasados: null }
   let armado: Armado = {}
   /** Umbral cruzado cuya nota de handoff aún no ha viajado con un mensaje. */
   let pendiente: number | undefined
