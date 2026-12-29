@@ -295,6 +295,27 @@ test('si el usuario escribe antes de limpiar, su mensaje manda y se cancela', as
   expect(m.limpiezas).toBe(0)
 })
 
+test('si acaba una tarea antes de la señal, el cierre sigue pedido: no se repite y reinicia', async ($, on) => {
+  const m = motor(on, { config: CONFIG })
+  await medir($, m, 191_000)
+  await $.prompt.submit({ text: 'suite terminada', wait: true, origin: { kind: 'task-notification' } } as never)
+  await medir($, m, 195_000)
+  expect(m.enviados.filter(e => e.text.includes(SENAL))).toHaveLength(1)
+  await cerrar($, m)
+  expect(m.limpiezas).toBe(1)
+})
+
+test('si acaba una tarea después de la señal, se cancela: abre un turno que el handoff no cuenta', async ($, on) => {
+  const m = motor(on, { config: CONFIG })
+  await medir($, m, 191_000)
+  m.agentes = [{ status: 'running' }]
+  await cerrar($, m)
+  await $.prompt.submit({ text: 'suite terminada', wait: true, origin: { kind: 'task-notification' } } as never)
+  m.agentes = []
+  await m.reloj.advance(5 * MIN)
+  expect(m.limpiezas).toBe(0)
+})
+
 test('si Claude Code niega la limpieza, no manda el arranque y lo intenta cada minuto', async ($, on) => {
   const m = motor(on, { config: CONFIG })
   m.niega = true

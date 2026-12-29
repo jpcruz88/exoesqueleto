@@ -23,6 +23,16 @@ carpeta donde abres Claude. El archivo se lee cada vez: no hace falta reiniciar 
 `tokens` es opcional (190000 por omisión; mínimo 100000). Desde 200000, Claude Code también
 compacta las sesiones que llevan cerca de una hora quietas: con un límite más alto, se adelantaría.
 
+Para que la compactación automática no se adelante al reinicio, pon también esto en el
+`.claude/settings.local.json` del proyecto (vale para las sesiones que abras después):
+
+```json
+{ "idleCompaction": false, "autoCompactWindow": 600000 }
+```
+
+El primero apaga la compactación en reposo. El segundo la aleja en modelos de un millón de tokens:
+por omisión llega cerca de 367 mil, y una sesión que lee mucho código los alcanza en minutos.
+
 1. Al pasar del límite, el mod pide a Claude terminar el paso en curso, actualizar `handoff.md`
    y acabar con la línea `REINICIO LISTO`.
 2. Comprueba que el handoff se escribió después de pedirlo y mide entre 200 y 10,000 bytes; que
