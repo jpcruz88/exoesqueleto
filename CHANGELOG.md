@@ -6,6 +6,10 @@ cada una se publica sola en [Releases](https://github.com/jpcruz88/claude-code-e
 Las entradas anteriores a la 1.0.0 van por fecha. Los mods tienen su propia versión y su
 propio changelog en `mods/<nombre>/`.
 
+## 2.2.6 — 2026-12-28
+
+- **El reinicio ya no se apaga al entrar en una subcarpeta (ctx-budget 0.3.6):** el mod buscaba la carpeta actual en la lista de proyectos, y un `cd` bastaba para que dejara de reconocerlo.
+
 ## 2.2.5 — 2026-12-28
 
 - **Una tarea que termina ya no cancela el reinicio pedido (ctx-budget 0.3.5):** cada aviso obligaba a pedirlo otra vez y una sesión con varias tareas podía compactarse antes.
