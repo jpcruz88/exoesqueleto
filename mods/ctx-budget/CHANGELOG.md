@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.3.7
+
+- Una espera que no termina sola (mensajes, vigilancias en consola) ya no frena el reinicio para siempre. El
+  pedido de cierre dice que se anote cómo relanzarla y se detenga; si aun así queda una consola encendida,
+  se pide una vez más. El trabajo que sí termina se sigue esperando. Antes la sesión llegaba al tope y se
+  compactaba.
+
 ## 0.3.6
 
 - El reinicio sigue activo aunque un `cd` mueva la sesión a una subcarpeta del proyecto. Antes se apagaba

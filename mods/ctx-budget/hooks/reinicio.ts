@@ -45,17 +45,20 @@ export type Situacion = {
   /** Tipo de cada tarea en segundo plano. */
   tareas: string[]
   borrador: string
+  /** Todavía no se le ha pedido a Claude detener las esperas que no terminan solas. */
+  puedeDetener?: boolean
 }
 
 /** Por qué todavía no se puede limpiar y quién lo arregla; null si ya se puede. */
-export function motivoParaEsperar(s: Situacion): { texto: string; corrige: 'claude' | 'tiempo' } | null {
+export function motivoParaEsperar(s: Situacion): { texto: string; corrige: 'claude' | 'detener' | 'tiempo' } | null {
   if (s.handoffAt === null || s.handoffAt < s.pedidoAt) return { texto: 'el handoff no se actualizó', corrige: 'claude' }
   if (s.handoffTamano < HANDOFF_MIN) return { texto: 'el handoff está casi vacío', corrige: 'claude' }
   if (s.handoffTamano > HANDOFF_MAX) return { texto: `el handoff pasa de ${HANDOFF_MAX} bytes y llegaría recortado`, corrige: 'claude' }
   if (s.agentes > 0) return { texto: 'hay subagentes trabajando', corrige: 'tiempo' }
   // «monitor» es una vigilancia, como la de una página publicada: no termina nunca y no deja un resultado a medias.
   const tareas = s.tareas.filter(t => t !== 'monitor')
-  if (tareas.length > 0) return { texto: `hay tareas en segundo plano (${tareas.join(', ')})`, corrige: 'tiempo' }
+  // Una consola puede ser una suite, que termina, o una espera de mensajes, que no: eso solo lo sabe Claude.
+  if (tareas.length > 0) return { texto: `hay tareas en segundo plano (${tareas.join(', ')})`, corrige: s.puedeDetener && tareas.includes('shell') ? 'detener' : 'tiempo' }
   if (s.borrador.trim() !== '') return { texto: 'hay un mensaje a medio escribir', corrige: 'tiempo' }
   return null
 }
@@ -66,12 +69,18 @@ export const textoCierre = (tokens: number, ruta: string) =>
   '1. Termina solo el paso en el que estás, no la tarea entera: lo que falte lo hace la sesión nueva. No cortes a la mitad una publicación, una migración o una suite.\n' +
   `2. Actualiza \`${ruta}\` (menos de 8,000 caracteres): qué pidió el usuario con sus palabras, qué está hecho y con qué ` +
   'evidencia, qué quedó sin comprobar, qué está autorizado y qué no, qué respuesta se espera y de quién, y el siguiente paso exacto. ' +
-  'Si un `/goal` o un `/loop` está activo, anótalo: se pierde al limpiar.\n' +
+  'Si un `/goal` o un `/loop` está activo, anótalo: se pierde al limpiar. ' +
+  'Las esperas que no terminan solas (mensajes, vigilancias en consola) anótalas con el comando para relanzarlas y detenlas con TaskStop.\n' +
   `3. Cuando no quede nada corriendo, termina el turno con esta línea sola al final: ${SENAL}\n\n` +
   'Si algo no se puede dejar en un punto seguro, sigue trabajando y da la señal después.'
 
 export const textoCorreccion = (motivo: string, ruta: string) =>
   `Todavía no se reinició la sesión: ${motivo}. Corrige \`${ruta}\` y termina otra vez con la línea ${SENAL}.`
+
+export const textoDetener = (motivo: string, ruta: string) =>
+  `Todavía no se reinició la sesión: ${motivo}. Si alguna es una espera que no termina sola (mensajes, vigilancia), anota en ` +
+  `\`${ruta}\` el comando para relanzarla y detenla con TaskStop. Si es trabajo que sí termina (suite, publicación, migración), ` +
+  `déjala correr. Después termina otra vez con la línea ${SENAL}.`
 
 const FALTAN = '(Hay mensajes anteriores que aquí no caben.)'
 const separar = (texto: string) => texto.split(/\n\n(?=\[\d\d-\d\d \d\d:\d\d\] )/).slice(1).map(p => p.trim())
