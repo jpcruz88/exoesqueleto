@@ -1,5 +1,5 @@
 import type { EngineInterface, Register } from 'claude-code'
-import { PAUSA, confirma, daSenal, leerConfig, motivoParaEsperar, muyPronto, rutaHandoff, textoArranque, textoCierre, textoCorreccion, ultimosMensajes } from './reinicio'
+import { PAUSA, confirma, daSenal, leerConfig, motivoParaEsperar, muyPronto, rutaHandoff, textoArranque, textoCierre, textoCorreccion, textoDetener, ultimosMensajes } from './reinicio'
 import { evaluar, notaHandoff, porcentajeReal, type Armado } from './umbrales'
 
 const MINUTO = 60_000
@@ -12,7 +12,7 @@ const CORRECCIONES_MAX = 2
 const MENSAJES_MAX = 6000
 
 /** El cierre pedido a Claude: cuándo, cuántas veces se corrigió y qué intento de limpiar está vigente. */
-type Cierre = { pedidoAt: number; correcciones: number; intento: number; motivo: string }
+type Cierre = { pedidoAt: number; correcciones: number; intento: number; motivo: string; detener: boolean }
 type Estado = {
   cierre: Cierre | null
   intentos: number
@@ -81,7 +81,7 @@ async function pedirCierre($: EngineInterface, s: Estado, tokens: number | undef
   }
   const { config, handoff } = await rutas($)
   if (config === null || tokens < config.tokens || s.cierre !== null) return
-  s.cierre = { pedidoAt: ahora, correcciones: 0, intento: 0, motivo: '' }
+  s.cierre = { pedidoAt: ahora, correcciones: 0, intento: 0, motivo: '', detener: false }
   void anotar($, `se pidió cerrar con ${Math.round(tokens / 1000)} mil tokens`)
   $.ui.toast('Sesión cargada: se guarda el handoff y se abre limpia')
   // Desde un reloj: dentro de un tool.call, Claude Code no admite el mensaje.
@@ -130,7 +130,16 @@ async function comprobar($: EngineInterface, s: Estado, intento: number, vez: nu
     agentes: agentes.filter(a => a.status === 'running' || a.status === 'pending' || a.status === 'waiting').length,
     tareas: s.tareas,
     borrador: caja.text,
+    puedeDetener: !s.cierre.detener,
   })
+  if (motivo?.corrige === 'detener') {
+    s.cierre.detener = true
+    // Vuelve a esperar la señal: el aviso de una tarea detenida no debe cancelar el cierre.
+    s.cierre.intento = 0
+    await anotar($, `se pidió corregir: ${motivo.texto}`)
+    await $.prompt.submit({ text: textoDetener(motivo.texto, handoff) }).catch(() => undefined)
+    return
+  }
   if (motivo?.corrige === 'claude') {
     if (s.cierre.correcciones >= CORRECCIONES_MAX) return desistir($, s, `No se reinició la sesión: ${motivo.texto}`)
     s.cierre.correcciones++
