@@ -6,6 +6,13 @@ cada una se publica sola en [Releases](https://github.com/jpcruz88/claude-code-e
 Las entradas anteriores a la 1.0.0 van por fecha. Los mods tienen su propia versión y su
 propio changelog en `mods/<nombre>/`.
 
+## 2.2.8 — 2026-12-30
+
+### Cambiado
+
+- Regla de git: al terminar tampoco quedan árboles de trabajo; se quitan en cuanto su trabajo está fusionado,
+  sin `--force`, y lo que tenga cambios, commits sin fusionar o esté en uso no se borra.
+
 ## 2.2.7 — 2026-12-30
 
 ### Corregido

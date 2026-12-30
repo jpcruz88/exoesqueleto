@@ -38,6 +38,13 @@ terminada, la fusionas tú a `main` sin esperar a que te lo pidan:
    esta tarea no la borres ni la fusiones a ciegas: dile al usuario qué contiene y
    pregunta.
 
+**Tampoco quedan árboles de trabajo.** Un árbol (`git worktree`) vive lo que dura su
+tarea. En cuanto lo suyo está fusionado en `main` y subido, quítalo con
+`git worktree remove <ruta>` (nunca con `--force`), termine en rama o sin ella. Antes
+de cerrar, mira `git worktree list`: solo debe quedar la carpeta principal. Un árbol
+con cambios sin commitear, con commits sin fusionar o en uso por otra sesión no se
+borra: se termina o se le pregunta al usuario.
+
 Si algo impide fusionar (conflicto que no sabes resolver, CI roto por otra causa,
 el usuario pidió revisar antes), dilo al cerrar y deja anotado en el handoff qué
 rama queda abierta y por qué.
