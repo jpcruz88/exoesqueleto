@@ -88,6 +88,18 @@ def leer_limites(home, ahora):
         return None
 
 
+def es_opus_fijo(config, *carpetas):
+    """True si alguna carpeta está en la lista `opus_fijo` de config.json, o dentro de una."""
+    lista = config.get("opus_fijo") if isinstance(config, dict) else None
+    if not isinstance(lista, list):
+        return False
+    for raiz in (Path(r) for r in lista if isinstance(r, str) and r):
+        for carpeta in (Path(c) for c in carpetas if isinstance(c, str) and c):
+            if raiz == carpeta or raiz in carpeta.parents:
+                return True
+    return False
+
+
 def _corte(reinicio, cfg, tz):
     """Epoch del día de corte a la hora de corte más reciente que no pase de `reinicio`."""
     dt = datetime.datetime.fromtimestamp(reinicio, tz)

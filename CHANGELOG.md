@@ -6,6 +6,14 @@ cada una se publica sola en [Releases](https://github.com/jpcruz88/claude-code-e
 Las entradas anteriores a la 1.0.0 van por fecha. Los mods tienen su propia versión y su
 propio changelog en `mods/<nombre>/`.
 
+## 2.3.0 — 2027-01-01
+
+### Agregado
+
+- Lista `opus_fijo` en `~/.claude/jev/config.json`: en esas carpetas Claude arranca siempre en Opus con esfuerzo
+  `medium`, aunque la cuenta vaya por encima del ritmo semanal, y los subagentes de revisión o de riesgo pedidos
+  en Opus no bajan de modelo. Sin la lista, nada cambia.
+
 ## 2.2.8 — 2026-12-30
 
 ### Cambiado

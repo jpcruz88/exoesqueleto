@@ -135,6 +135,19 @@ uso antes del viernes. El tope **solo baja** el modelo o el esfuerzo con
 El uso es **de la cuenta**, no de la sesión. Si tienes varios proyectos abiertos,
 todos ven el mismo dato, y el tope se recalcula en cada subagente.
 
+**Proyectos con Opus fijo.** Si en un proyecto prefieres gastar más antes que bajar de
+modelo, pon su carpeta (ruta completa) en la lista `opus_fijo` de
+`~/.claude/jev/config.json`:
+
+```json
+{ "opus_fijo": ["/ruta/al/proyecto"] }
+```
+
+Ahí, y en sus subcarpetas, `claude` y `cl` arrancan siempre en Opus con esfuerzo
+`medium`, y los subagentes pedidos en Opus cuya descripción habla de revisión, riesgo,
+seguridad, dinero, pago, permiso o autorización se quedan en Opus. A esos el tope solo
+les baja el esfuerzo. Lo demás sigue con el tope. Sin la lista, nada cambia.
+
 **El archivo `~/.claude/jev/limites.json`.** Con el tablero activo lo escribe el tablero
 (como mucho una vez por minuto, o cuando cambia un cupo); sin él, la línea de estado. Se
 escribe de forma atómica, con el uso y la hora de reinicio de la ventana de 5 horas

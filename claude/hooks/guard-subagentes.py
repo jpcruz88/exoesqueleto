@@ -21,6 +21,9 @@ Qué revisa:
   máximos según ~/.claude/jev/limites.json. Si la elección final los supera, se baja con
   `updatedInput` y queda una línea `tope` en decisiones.jsonl. Nunca hace deny; cualquier
   fallo equivale a sin tope.
+- Opus fijo (solo Agent / Task): en los proyectos de la lista `opus_fijo` de
+  ~/.claude/jev/config.json, un agente pedido en opus cuya descripción habla de revisión o de
+  riesgo (RE_RIESGO) se queda en opus: ni Jev ni el tope le bajan el modelo. El esfuerzo sí.
 - Fork (Agent / Task con subagent_type "fork"): ignora model y effort y hereda el modelo de
   la sesión, así que ni Jev ni el tope lo pueden bajar. Si el modelo de la sesión (el que
   traiga la entrada del hook, ANTHROPIC_MODEL o la clave `model` de ~/.claude/settings.json)
@@ -67,6 +70,8 @@ ESFUERZO_EN_GUION = re.compile(r"""\beffort["'\\]*\s*[:=]\s*["'\\]*([\w./:-]*)""
 LLAMADA_AGENTE = re.compile(r"\bagent\s*\(")
 # `claude-opus-5-5`: la familia seguida de guion; `claude-opusxyz` no cuenta
 RE_ID_DE_FAMILIA = re.compile(r"claude-(%s)(?:-.*)?" % "|".join(MODELOS_PERMITIDOS))
+# Descripción de una revisión o de un trabajo de riesgo, para los proyectos con opus fijo
+RE_RIESGO = re.compile(r"\brevis|riesgo|seguridad|dinero|\bpagos?\b|permiso|autoriza", re.I)
 
 CONSEJO = ("Regla (~/.claude/rules/modelo.md): los agentes y subagentes usan haiku, sonnet, "
            "opus o fable, con esfuerzo low, medium, high o xhigh (el tope de uso puede "
@@ -199,8 +204,21 @@ def _sin_topes(modelo, esfuerzo):
     return modelo, ("high" if esfuerzo == "xhigh" else esfuerzo)
 
 
-def aplicar_tope_de_uso(entrada, modelo, esfuerzo, session_id):
-    """Baja modelo y esfuerzo al tope vigente y registra la línea `tope`. Nunca lanza."""
+def conserva_opus(entrada, modelo, carpetas):
+    """True si es una revisión de riesgo en opus de un proyecto con opus fijo. Nunca lanza."""
+    try:
+        return (familia_de_modelo(modelo) == "opus"
+                and RE_RIESGO.search(texto(entrada.get("description"))) is not None
+                and jev_limites.es_opus_fijo(jev_cliente.cargar_config(os.path.expanduser("~")),
+                                             *carpetas))
+    except Exception:
+        return False
+
+
+def aplicar_tope_de_uso(entrada, modelo, esfuerzo, session_id, fijo=False):
+    """Baja modelo y esfuerzo al tope vigente y registra la línea `tope`. Nunca lanza.
+
+    Con `fijo`, el modelo no baja; el esfuerzo sí."""
     if jev_limites is None:
         return _sin_topes(modelo, esfuerzo)
     try:
@@ -209,6 +227,8 @@ def aplicar_tope_de_uso(entrada, modelo, esfuerzo, session_id):
         limites = jev_limites.leer_limites(home, ahora)
         config = jev_cliente.cargar_config(home) if jev_cliente is not None else {}
         tope = jev_limites.calcular_tope(limites, ahora, config)
+        if fijo:
+            tope = dict(tope, modelo_max=MODELOS_PERMITIDOS[-1], motivo="opus fijo")
         nuevo_modelo, nuevo_esfuerzo = jev_limites.aplicar_tope(modelo, esfuerzo, tope)
         if (nuevo_modelo, nuevo_esfuerzo) == (modelo, esfuerzo):
             return modelo, esfuerzo
@@ -239,16 +259,18 @@ def acotar_esfuerzo_barato(modelo, esfuerzo):
     return esfuerzo
 
 
-def revisar_agente(entrada, session_id=None):
+def revisar_agente(entrada, session_id=None, carpetas=()):
     """Devuelve (entrada reescrita, por_jev, por_tope, por_regla) si algo cambió; None si pasa."""
     modelo = texto(entrada.get("model")).strip()
     esfuerzo = texto(entrada.get("effort")).strip().lower()
     validar_agente(modelo, esfuerzo)  # antes de consultar a Jev: lo no permitido nunca llega a Jev
-    final_modelo, por_jev = rutear_con_jev(entrada, modelo, session_id)
+    fijo = conserva_opus(entrada, modelo, carpetas)
+    final_modelo, por_jev = ((modelo, None) if fijo
+                             else rutear_con_jev(entrada, modelo, session_id))
     validar_agente(final_modelo, esfuerzo)
     tras_jev = (final_modelo, esfuerzo)
     final_modelo, final_esfuerzo = aplicar_tope_de_uso(entrada, final_modelo, esfuerzo,
-                                                       session_id)
+                                                       session_id, fijo)
     tras_tope = (final_modelo, final_esfuerzo)
     final_esfuerzo = acotar_esfuerzo_barato(final_modelo, final_esfuerzo)
     por_tope = tras_tope != tras_jev
@@ -385,9 +407,13 @@ def main():
     if not isinstance(sesion, str):
         sesion = None
     try:
-        if revisor is revisar_agente and es_fork(entrada):
-            return revisar_fork(datos)  # model y effort no cuentan en un fork
-        actualizada = revisor(entrada, sesion)
+        if revisor is revisar_agente:
+            if es_fork(entrada):
+                return revisar_fork(datos)  # model y effort no cuentan en un fork
+            actualizada = revisar_agente(
+                entrada, sesion, (datos.get("cwd"), os.environ.get("CLAUDE_PROJECT_DIR")))
+        else:
+            actualizada = revisor(entrada, sesion)
     except SystemExit:
         raise
     except Exception:

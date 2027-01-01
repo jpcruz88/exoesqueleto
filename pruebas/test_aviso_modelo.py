@@ -235,8 +235,45 @@ class CambioDeModelo(ConCarpeta):
 class Arranque(ConCarpeta):
     """--arranque: qué modelo y esfuerzo poner al lanzar claude, cl o herdr."""
 
-    def arranque(self, *args, env=None):
-        return am.arranque(list(args), self.home, env or {})
+    def arranque(self, *args, env=None, cwd="/otro"):
+        return am.arranque(list(args), self.home, env or {}, cwd)
+
+    def opus_fijo(self, *carpetas):
+        ruta = self.home / ".claude" / "jev"
+        ruta.mkdir(parents=True, exist_ok=True)
+        (ruta / "config.json").write_text(json.dumps({"opus_fijo": carpetas}), encoding="utf-8")
+
+    def test_una_carpeta_con_opus_fijo_arranca_en_opus_medium_aunque_el_tope_baje(self):
+        self.limites(five_hour=90)
+        self.opus_fijo("/trabajo/uno")
+        for cwd in ("/trabajo/uno", "/trabajo/uno/sub"):
+            with self.subTest(cwd=cwd):
+                self.assertEqual(self.arranque("-c", cwd=cwd), ("opus", "medium"))
+
+    def test_opus_fijo_no_depende_del_modelo_por_omision_ni_del_ritmo(self):
+        self.opus_fijo("/trabajo/uno")
+        self.assertEqual(self.arranque(cwd="/trabajo/uno"), ("opus", "medium"))
+
+    def test_opus_fijo_no_alcanza_a_otras_carpetas(self):
+        self.limites(five_hour=90)
+        self.opus_fijo("/trabajo/uno")
+        for cwd in ("/trabajo", "/trabajo/uno-copia", "/otro"):
+            with self.subTest(cwd=cwd):
+                self.assertEqual(self.arranque(cwd=cwd), ("haiku", "medium"))
+
+    def test_opus_fijo_respeta_lo_que_pide_el_usuario(self):
+        self.opus_fijo("/trabajo/uno")
+        for args in (["--model", "sonnet"], ["-p", "hola"], ["mcp", "list"]):
+            with self.subTest(args=args):
+                self.assertIsNone(self.arranque(*args, cwd="/trabajo/uno"))
+
+    def test_opus_fijo_por_consola_usa_la_carpeta_actual_y_no_avisa_del_ritmo(self):
+        self.limites(five_hour=90)
+        self.opus_fijo(str(self.home.resolve()))
+        r = subprocess.run([sys.executable, str(HOOK), "--arranque", "-c"], capture_output=True,
+                           text=True, env={"HOME": str(self.home)}, stdin=subprocess.DEVNULL,
+                           timeout=30, cwd=str(self.home))
+        self.assertEqual((r.returncode, r.stdout.strip(), r.stderr), (0, "opus medium", ""))
 
     def test_por_encima_del_ritmo_baja_a_lo_que_permite_el_tope(self):
         self.limites(five_hour=90)  # tope haiku · medium

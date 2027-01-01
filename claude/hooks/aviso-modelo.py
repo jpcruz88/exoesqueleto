@@ -13,7 +13,8 @@ terminal.sh y el atajo `cl` antes de lanzar Claude (también al reanudar con -c,
 herdr). Por encima del ritmo imprime «modelo esfuerzo» (como mucho sonnet medium), que
 ellos pasan como --model y --effort, y avisa por stderr. No cambia nada si el usuario ya
 eligió --model o --effort, con -p, con un subcomando, sin dato de uso o con
-`CLAUDE_SIN_TOPE=1`.
+`CLAUDE_SIN_TOPE=1`. En las carpetas de la lista `opus_fijo` de ~/.claude/jev/config.json
+imprime siempre «opus medium», sin mirar el ritmo.
 
 SessionStart, al arrancar o reanudar, avisa (con `systemMessage`, que ve el usuario, no
 Claude) en tres casos:
@@ -38,6 +39,7 @@ from pathlib import Path
 BARATOS = ("haiku", "sonnet")
 ESFUERZO_CARO = "xhigh"
 ESFUERZOS_ALARMA = ("xhigh", "max")
+OPUS_FIJO = ("opus", "medium")
 RECACHE_USD = 1.0
 VENTANA_BYTES = 2 * 1024 * 1024
 
@@ -119,6 +121,13 @@ def _ultimo_del_texto(trozo):
     return modelo, esfuerzo
 
 
+def _config_jev(home):
+    try:
+        return json.loads((Path(home) / ".claude" / "jev" / "config.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def _tope(home):
     """Tope vigente de jev_limites, o None sin dato de uso reciente."""
     import time
@@ -128,11 +137,7 @@ def _tope(home):
     limites = jev_limites.leer_limites(home, ahora)
     if limites is None:
         return None
-    try:
-        config = json.loads((Path(home) / ".claude" / "jev" / "config.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        config = {}
-    tope = jev_limites.calcular_tope(limites, ahora, config)
+    tope = jev_limites.calcular_tope(limites, ahora, _config_jev(home))
     return tope if tope.get("motivo") else None
 
 
@@ -179,7 +184,7 @@ def _cambio_de_modelo(entrada, home, env):
                 tope["motivo"], tope["modelo_max"], tope["esfuerzo_max"], pedido))}}
 
 
-def arranque(args, home, env):
+def arranque(args, home, env, cwd):
     """(modelo, esfuerzo) con que lanzar Claude, o None si no hay que cambiar nada."""
     if env.get("CLAUDE_SIN_TOPE") == "1" or _proveedor_externo(env):
         return None
@@ -188,10 +193,13 @@ def arranque(args, home, env):
     for a in args:
         if a in ("-p", "--print") or a.split("=")[0] in ("--model", "--effort"):
             return None
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import jev_limites
+    if jev_limites.es_opus_fijo(_config_jev(home), cwd):
+        return OPUS_FIJO
     tope = _tope(home)
     if not tope:
         return None
-    import jev_limites
     modelo = min(tope["modelo_max"], "sonnet", key=jev_limites.MODELOS.index)
     esfuerzo = min(tope["esfuerzo_max"], "medium", key=jev_limites.ESFUERZOS.index)
     return modelo, esfuerzo
@@ -236,9 +244,10 @@ def main(entrada, home, env=None):
 
 if __name__ == "__main__" and sys.argv[1:2] == ["--arranque"]:
     try:
-        elegido = arranque(sys.argv[2:], Path.home(), os.environ)
+        elegido = arranque(sys.argv[2:], Path.home(), os.environ, os.getcwd())
         if elegido:
             print("%s %s" % elegido)
+        if elegido and elegido != OPUS_FIJO:
             sys.stderr.write(
                 "⚠️  Vas por encima del ritmo semanal: Claude arranca en %s · %s. Para saltarlo "
                 "a propósito: CLAUDE_SIN_TOPE=1 claude …\n" % elegido)
