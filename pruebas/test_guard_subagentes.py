@@ -24,10 +24,11 @@ _HOME_COMUN = tempfile.mkdtemp(prefix="guard-home-")
 atexit.register(shutil.rmtree, _HOME_COMUN, True)
 
 
-def correr(entrada, crudo=None, home=None, jev=None, clave=None, ruta=None):
+def correr(entrada, crudo=None, home=None, jev=None, clave=None, ruta=None, proyecto=None):
     datos = crudo if crudo is not None else json.dumps(entrada)
     entorno = {k: v for k, v in os.environ.items()
-               if k not in ("OPENROUTER_API_KEY", "JEV_URL", "HOME", "ANTHROPIC_MODEL")}
+               if k not in ("OPENROUTER_API_KEY", "JEV_URL", "HOME", "ANTHROPIC_MODEL",
+                         "CLAUDE_PROJECT_DIR")}
     entorno["HOME"] = home or _HOME_COMUN
     if jev:
         entorno["JEV_URL"] = jev
@@ -35,6 +36,8 @@ def correr(entrada, crudo=None, home=None, jev=None, clave=None, ruta=None):
         entorno["PATH"] = str(ruta)
     if clave:
         entorno["OPENROUTER_API_KEY"] = clave
+    if proyecto:
+        entorno["CLAUDE_PROJECT_DIR"] = proyecto
     r = subprocess.run([sys.executable, str(HOOK)], input=datos.encode("utf-8"),
                        capture_output=True, timeout=30, env=entorno)
     assert r.returncode == 0, r.stderr
@@ -354,7 +357,8 @@ class RuteoConJev(unittest.TestCase):
         return self.servidor
 
     def ejecutar(self, model="haiku", effort="medium", description="x", prompt="y",
-                 session="sesion-1", clave=CLAVE, url=None, herramienta="Agent"):
+                 session="sesion-1", clave=CLAVE, url=None, herramienta="Agent",
+                 cwd=None, proyecto=None):
         entrada = {"description": description, "prompt": prompt}
         if model is not None:
             entrada["model"] = model
@@ -363,7 +367,9 @@ class RuteoConJev(unittest.TestCase):
         if url is None and self.servidor is not None:
             url = self.servidor.url
         datos = {"tool_name": herramienta, "tool_input": entrada, "session_id": session}
-        return correr(datos, home=self.home, jev=url, clave=clave)
+        if cwd:
+            datos["cwd"] = cwd
+        return correr(datos, home=self.home, jev=url, clave=clave, proyecto=proyecto)
 
     def registro(self):
         ruta = Path(self.home, ".claude", "jev", "decisiones.jsonl")
@@ -659,6 +665,52 @@ class TopePorLimites(unittest.TestCase):
         self.limites(h5=78)  # tope sonnet/medium
         self.assertEqual(self.salida(model="haiku", effort="medium"), "")
         self.assertEqual(self.lineas_tope(), [])
+
+    def opus_fijo(self):
+        self.limites(h5=90)  # tope haiku/medium
+        self.escribir("config.json", {"opus_fijo": ["/trabajo/uno"]})
+
+    def test_opus_fijo_conserva_opus_en_una_revision_de_riesgo_y_solo_baja_el_esfuerzo(self):
+        self.opus_fijo()
+        for descripcion in ("Revisión independiente", "Revisar el lote", "Paso 16: pago",
+                            "Permisos del paso 14", "Lote (riesgo alto)", "Parte de SEGURIDAD"):
+            with self.subTest(descripcion=descripcion):
+                upd = self.reescrito(self.salida(model="opus", effort="high", cwd="/trabajo/uno/sub",
+                                                 description=descripcion))
+                self.assertEqual((upd["model"], upd["effort"]), ("opus", "medium"))
+        self.assertEqual({l["opcion"] for l in self.lineas_tope()}, {"opus"})
+        self.assertNotIn("haiku", self.lineas_tope()[0]["motivo"])
+
+    def test_opus_fijo_reconoce_el_proyecto_aunque_la_sesion_este_en_otra_carpeta(self):
+        self.opus_fijo()
+        self.assertEqual(self.salida(model="opus", effort="medium", cwd="/tmp",
+                                     proyecto="/trabajo/uno", description="Revisar el lote"), "")
+
+    def test_opus_fijo_no_alcanza_a_lo_rutinario_ni_a_otros_proyectos_ni_modelos(self):
+        self.opus_fijo()
+        casos = (("opus", "Contar lotes con foto", "/trabajo/uno"),
+                 ("opus", "Revisar el lote", "/trabajo/dos"),
+                 ("sonnet", "Revisar el lote", "/trabajo/uno"))
+        for modelo, descripcion, cwd in casos:
+            with self.subTest(modelo=modelo, descripcion=descripcion, cwd=cwd):
+                upd = self.reescrito(self.salida(model=modelo, effort="medium", cwd=cwd,
+                                                 description=descripcion))
+                self.assertEqual(upd["model"], "haiku")
+
+    def test_opus_fijo_no_deja_que_jev_baje_la_revision(self):
+        self.opus_fijo()
+        self.servir({"modelo": (200, respuesta("modelo", "haiku", 0.99))})
+        self.assertEqual(self.ejecutar(model="opus", effort="medium", cwd="/trabajo/uno",
+                                       description="Revisar el lote"), "")
+
+    def test_opus_fijo_mal_escrito_se_ignora(self):
+        self.limites(h5=90)
+        for valor in ("/trabajo/uno", [1, None, ""], {"a": 1}):
+            with self.subTest(valor=valor):
+                self.escribir("config.json", {"opus_fijo": valor})
+                upd = self.reescrito(self.salida(model="opus", effort="medium", cwd="/trabajo/uno",
+                                                 description="Revisar el lote"))
+                self.assertEqual(upd["model"], "haiku")
 
     def test_sin_limites_json_es_igual_que_antes(self):
         self.assertEqual(self.salida(model="opus", effort="high"), "")

@@ -56,6 +56,7 @@ fi
 # Tope de gasto: por encima del ritmo semanal, ~/.claude/hooks/aviso-modelo.py --arranque
 # responde «modelo esfuerzo» (como mucho sonnet medium) y Claude arranca así, también al
 # reanudar. Con CLAUDE_SIN_TOPE=1, con --model o --effort, o sin dato de uso, no cambia nada.
+# En las carpetas de `opus_fijo` (~/.claude/jev/config.json) responde siempre «opus medium».
 claude() {
   local _a _reanuda=0 _ya=0 _tope=""
   if [ -f "$HOME/.claude/hooks/aviso-modelo.py" ]; then
